@@ -14,8 +14,35 @@
   deleting the `response.status_code = 503` branch fails 3 of them, deleting
   `responses={503: …}` from the decorator fails the schema test.
 
+### Testing
+
+- **CI перестал засчитывать пропущенный тест как пройденный.** `TestRealKafka` пропускался в каждом
+  прогоне с момента написания: у job были сервисы Postgres и Redis, брокера не было, а
+  `skipif(not KAFKA_UP)` (TCP-проба `127.0.0.1:9092`) молча соглашался. В прогоне `47387535323` это
+  `junit-integration.xml`: `tests=32 skipped=1`, `test_real_kafka_produce_consume`. Теперь
+  integration-джоб поднимает `confluentinc/cp-kafka:7.7.0` в KRaft-режиме — тот же образ и роли, что
+  в `docker-compose.yml`, только advertised listener на `localhost`, потому что раннер стучится в
+  проброшенный порт, — и новым шагом `Fail on silently skipped tests` job падает, если в junit слоя
+  есть хоть один `<skipped>` (`scripts/check_no_skips.py`). Гейт проверен на настоящих артефактах:
+  красный на junit этого же прогона с его пропуском (exit 1, печатает имя теста и причину), красный на
+  чистом `junit-unit.xml` с одним вручную внедрённым `<skipped>`, зелёный на том же
+  `junit-unit.xml` как есть (0 пропусков) и красный на отсутствующем файле.
+- **Внешний слой получил живой вариант прогона.** `tests/external/` честно назван respx-моками, но
+  флаг `--live-api`, который обещают докстринг, цель `make test-external-live` и маркер `live_api` в
+  `pyproject.toml`, в CI не запускался никогда: наш клиент никто не проверял на настоящем ответе
+  dummyjson.com. Новый джоб `External API Tests (live dummyjson.com)` гоняет
+  `pytest tests/external/ --live-api` по расписанию и по `workflow_dispatch` с `run_live_api=true`,
+  с тем же гейтом против пропусков. В `needs` у `quality-gate` он не добавлен — по той же причине,
+  по какой там нет load-тестов: на PR-прогоне он skipped, а гейт читает skipped как не-success.
+
 ### Docs
 
+- Оба README рисовали ребро `Users -.->|Events| Kafka`. Его в коде нет: `app/kafka_client.py` не
+  импортируется ни одним модулем приложения (проверено grep'ом по `app/`), и ни один эндпоинт
+  события не публикует. Ребро убрано, коробка подписана как брокер интеграционного слоя, а рядом
+  появился честный абзац про то, как обстоят дела на самом деле: брокер в compose настоящий, CI
+  пишет и читает из него, но `KafkaProducer.start()` при недоступном брокере деградирует в
+  внутрипроцессную очередь — и эту ветку специально держат юнит-тесты.
 - `docs/index.html`, the GitHub Pages landing, refreshed to CI run `47387535323` — the first `main`
   run after #20: 510 tests (unit 319, integration 32 with one skip, API 81, contracts 11, external 52,
   e2e 15, all from that run's junit artifacts) and 98.69 % line+branch coverage, the value that run's

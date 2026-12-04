@@ -149,7 +149,7 @@ graph TB
     subgraph "Infrastructure"
         PG[(PostgreSQL 16)]
         Redis[(Redis 7)]
-        Kafka[Kafka]
+        Kafka[Kafka<br/>broker for the integration layer]
     end
 
     subgraph "Monitoring"
@@ -167,11 +167,15 @@ graph TB
     Repo --> ORM
     ORM --> PG
     Auth -.->|Cache| Redis
-    Users -.->|Events| Kafka
     Metrics -->|/metrics| Prometheus
     Prometheus --> Grafana
     Browser -.->|E2E| Allure
 ```
+
+**Message broker:** the Kafka container in `docker-compose.yml` is a real broker, and CI's
+integration layer produces and consumes against it. No endpoint publishes events:
+`app/kafka_client.py` is not wired into the request path, and `KafkaProducer.start()` degrades to an
+in-process queue when the broker is unreachable — a branch the unit tests pin on purpose.
 
 **Middleware execution order:**
 1. RequestIDMiddleware — generates X-Request-ID for tracing

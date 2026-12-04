@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import tomllib
 from collections.abc import Iterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app import __version__
 from app.config import Settings
 from app.main import create_app
 from app.middleware import RateLimitMiddleware
@@ -83,7 +86,13 @@ class TestAppMetadata:
     def test_title_and_version(self, restore_dependencies: None) -> None:
         application = create_app(Settings(environment="test", secret_key=PROD_SECRET))
         assert application.title == "qualix"
-        assert application.version == "1.0.0"
+        assert application.version == __version__
+
+    def test_version_matches_pyproject(self) -> None:
+        """app/__init__.py и pyproject.toml не имеют права разъезжаться."""
+        root = Path(__file__).resolve().parents[2]
+        declared = tomllib.loads((root / "pyproject.toml").read_text("utf-8"))["project"]["version"]
+        assert declared == __version__
 
 
 class _FakeConn:

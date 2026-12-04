@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from httpx import AsyncClient
 
@@ -55,7 +57,7 @@ class TestReadinessProbe:
 
     async def test_health_ready_has_version(self, client: AsyncClient) -> None:
         data = (await client.get("/health/ready")).json()
-        assert data["version"] == "1.0.0"
+        assert re.fullmatch(r"\d+\.\d+\.\d+", data["version"])
 
     async def test_health_ready_has_uptime(self, client: AsyncClient) -> None:
         data = (await client.get("/health/ready")).json()

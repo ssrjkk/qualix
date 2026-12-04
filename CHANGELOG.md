@@ -58,6 +58,13 @@
 - README (en/ru) and SECURITY.md claimed a `Safety` dependency scan; CI runs `pip-audit` since the
   `safety check ... || true` step was replaced. Claims corrected, and the new `ALLOW_TEST_USERS`
   behaviour documented.
+- `docs/index.html`, the GitHub Pages landing, carried the counters of an older run. Refreshed to
+  CI run `47370971082` — the first run after the version-drift test landed: 506 tests (unit 319,
+  integration 32 with one skip, API 77, contracts 11, external 52, e2e 15, all from that run's junit
+  artifacts) and 98.68 % line+branch coverage, the value the run itself prints
+  (`Required test coverage of 95% reached. Total coverage: 98.68%`). The provenance id in the copy and
+  the unit-layer terminal point at the same run, and the terminal's per-file percentages are the
+  cumulative counts of that run's junit order.
 
 ### Testing
 

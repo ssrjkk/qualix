@@ -43,12 +43,13 @@
   появился честный абзац про то, как обстоят дела на самом деле: брокер в compose настоящий, CI
   пишет и читает из него, но `KafkaProducer.start()` при недоступном брокере деградирует в
   внутрипроцессную очередь — и эту ветку специально держат юнит-тесты.
-- `docs/index.html`, the GitHub Pages landing, refreshed to CI run `47387535323` — the first `main`
-  run after #20: 510 tests (unit 319, integration 32 with one skip, API 81, contracts 11, external 52,
-  e2e 15, all from that run's junit artifacts) and 98.69 % line+branch coverage, the value that run's
-  badge job prints (`Required test coverage of 95% reached. Total coverage: 98.69%`). The unit-layer
-  terminal now quotes that run's duration (`319 passed in 59.09s`, `time="59.086"` in
-  `junit-unit.xml`), and the provenance run id in the copy points at the same run.
+- `docs/index.html`, the GitHub Pages landing, refreshed to CI run `47394335248` — the first `main`
+  run after #22: 510 tests (unit 319, integration 32, API 81, contracts 11, external 52, e2e 15 —
+  из junit-артефактов этого же прогона) и 98.69 % line+branch coverage (тот же прогон, badge-джоб:
+  `Required test coverage of 95% reached. Total coverage: 98.69%`). Строка «интеграция 32
+  (1 пропускается») убрана: с #22 в этом слое `tests=32 skipped=0`, и вместо неё сказано, что слой
+  крутится на живых Postgres, Redis и Kafka. Длительность в терминале взята из `junit-unit.xml`
+  этого прогона (`time="63.457"` → `319 passed in 63.46s`), id прогона в подписях — тот же.
 
 ## [1.5.0] - 2026-12-04
 

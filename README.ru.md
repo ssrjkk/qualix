@@ -143,7 +143,7 @@ graph TB
     subgraph "Infrastructure"
         PG[(PostgreSQL 16)]
         Redis[(Redis 7)]
-        Kafka[Kafka]
+        Kafka[Kafka<br/>брокер для интеграционного слоя]
     end
 
     subgraph "Monitoring"
@@ -161,11 +161,12 @@ graph TB
     Repo --> ORM
     ORM --> PG
     Auth -.->|Cache| Redis
-    Users -.->|Events| Kafka
     Metrics -->|/metrics| Prometheus
     Prometheus --> Grafana
     Browser -.->|E2E| Allure
 ```
+
+**Брокер сообщений:** контейнер Kafka в `docker-compose.yml` — настоящий брокер, и в CI интеграционный слой пишет и читает из него. Ни один эндпоинт события не публикует: `app/kafka_client.py` не подключён к пути запроса, а `KafkaProducer.start()` при недоступном брокере деградирует в очередь внутри процесса — ветку юнит-тесты держат специально.
 
 **Порядок выполнения middleware:**
 1. RequestIDMiddleware — генерирует X-Request-ID для tracing

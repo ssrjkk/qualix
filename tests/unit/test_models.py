@@ -11,9 +11,9 @@ from app.models.user import PaymentRequest, UserCreate
 class TestUserCreate:
     @pytest.mark.unit
     def test_valid_user_passes(self) -> None:
-        u = UserCreate(username="sergey_qa", email="ray013lefe@gmail.com", password="ValidPass1!")
+        u = UserCreate(username="sergey_qa", email="qa_user@example.com", password="ValidPass1!")
         assert u.username == "sergey_qa"
-        assert u.email == "ray013lefe@gmail.com"
+        assert u.email == "qa_user@example.com"
 
     @pytest.mark.unit
     def test_email_normalized_to_lowercase(self) -> None:

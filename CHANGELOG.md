@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+_Nothing outstanding: everything accumulated after 1.1.0 shipped in 1.5.0._
+
+## [1.5.0] - 2026-12-04
+
 ### Security
 
 - **pre-commit**: `.pre-commit-config.yaml` was invalid YAML — `additional_dependencies: [bandit[toml]]`
@@ -49,9 +53,10 @@
   lives in `app/__init__.py::__version__`; the OpenAPI metadata and `/health/ready` read it, the k8s
   `version` label is dropped (image tag is `:latest`, nothing selects on it), and
   `test_version_matches_pyproject` fails if `pyproject.toml` drifts from the constant.
-  `CHANGELOG.md` still has a `[1.1.0] - 2026-09-29` section while the package reports `1.0.0`, and the
-  repository has no tags and no releases — which number to declare is the maintainer's call, not a
-  fact this section can settle.
+  The number itself is now declared per release rather than per file: 1.5.0 sets
+  `app/__init__.py::__version__` and `pyproject.toml` together, and the drift test is what keeps them
+  together afterwards. The older `[1.1.0] - 2026-09-29` and `[1.0.0] - 2026-05-29` sections stay as
+  history; the repository had no tags and no releases before this version was cut.
 
 ### Docs
 

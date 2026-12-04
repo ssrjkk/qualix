@@ -178,7 +178,7 @@ graph TB
 - `POST /api/v1/auth/login` — HMAC-SHA256 токен
 - `GET/POST/PUT/DELETE /api/v1/users` — CRUD операции
 - `GET /health` — liveness probe
-- `GET /health/ready` — readiness probe
+- `GET /health/ready` — readiness probe (503, пока обязательная зависимость лежит)
 - `GET /metrics` — Prometheus метрики
 
 ## Слои тестирования

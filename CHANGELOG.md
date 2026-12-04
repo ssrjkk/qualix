@@ -22,6 +22,36 @@
   where the one real `shell=True` lived and which the `app/`-only scope never read.
 - **scripts**: `scripts/mutation_test.py` runs pytest as an argv list instead of `shell=True`, which
   also retires the quoting loop that was meant to compensate for it.
+- **docker**: no service listens on `0.0.0.0` any more — `app`, `allure`, `prometheus` and `grafana`
+  publish on `127.0.0.1` only. The three dashboards moved behind a `monitoring` Compose profile, so a
+  plain `docker compose up` starts the app and its dependencies instead of a Grafana with the default
+  password. The obsolete `version: "3.9"` key is gone (Compose v2 prints
+  «the attribute `version` is obsolete»). `.env.example` no longer ships `changeme` as the example
+  password. `make up` / `make down` pass `--profile monitoring`, and README (en/ru) documents the
+  profile and the loopback binding.
+- **ci**: the `Lint · Types · SAST` job now runs `pre-commit validate-config` and
+  `pre-commit run --all-files` (pre-commit pinned to 4.6.2). Nothing in CI ever parsed
+  `.pre-commit-config.yaml`, which is exactly why the invalid YAML above stayed invisible: the hooks
+  were duplicated by hand-written ruff/mypy/bandit steps, so the config could rot without a single
+  red check.
+- **nightly**: the Locust step lost `continue-on-error`. A run with failing requests produced a
+  report and a green job — the case the step exists to catch. The failure now reaches
+  «Notify on failure». The `Live API tests` step keeps its `continue-on-error`: it hits the real
+  dummyjson.com, and the reason is stated in the workflow.
+- **tests**: `tests/unit/test_models.py` used a real personal address as fixture data; it is
+  `qa_user@example.com` now. `SECURITY.md` and `pyproject.toml` keep the maintainer contact on
+  purpose — that one is a published contact, not test data.
+
+### Fixed
+
+- **version**: `1.0.0` was written in four places (`app/main.py`, `app/api/health.py`,
+  `infra/k8s/deployment.yaml`, `pyproject.toml`) with no gate keeping them together. The value now
+  lives in `app/__init__.py::__version__`; the OpenAPI metadata and `/health/ready` read it, the k8s
+  `version` label is dropped (image tag is `:latest`, nothing selects on it), and
+  `test_version_matches_pyproject` fails if `pyproject.toml` drifts from the constant.
+  `CHANGELOG.md` still has a `[1.1.0] - 2026-09-29` section while the package reports `1.0.0`, and the
+  repository has no tags and no releases — which number to declare is the maintainer's call, not a
+  fact this section can settle.
 
 ### Docs
 

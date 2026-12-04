@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app import __version__
 from app.config import Settings
 from app.logging_config import configure_logging, get_logger
 from app.models.db import Base
@@ -69,7 +70,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     application = FastAPI(
         title="qualix",
-        version="1.0.0",
+        version=__version__,
         description="Full-stack QA automation platform",
         lifespan=lifespan,
     )

@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import __version__
 from app.config import Settings
 from app.dependencies import get_db, get_settings
 from app.logging_config import get_logger
@@ -105,7 +106,7 @@ async def readiness(
 
     return HealthResponse(
         status=overall,  # type: ignore[arg-type]
-        version="1.0.0",
+        version=__version__,
         environment=settings.environment,
         uptime_s=round(time.time() - _start_time, 1),
         components=components,

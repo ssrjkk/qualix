@@ -1,3 +1,18 @@
+# Норма репозитория: в индексе и на checkout — LF.
+# Без этого правила git на Windows с core.autocrlf=true материализует CRLF в
+# рабочем дереве, и pre-commit (mixed-line-ending, end-of-file-fixer) начинает
+# переписывать файлы, которых в самом репозитории нет: диффы раздуваются, а
+# локальный прогон гейтов перестаёт совпадать с прогоном в CI.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.svg text eol=lf
 docker-entrypoint.sh text eol=lf
 *.sh text eol=lf
 Dockerfile text eol=lf
+Makefile text eol=lf
+*.pyc binary

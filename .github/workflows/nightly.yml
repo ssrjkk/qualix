@@ -82,7 +82,10 @@ jobs:
             --host http://localhost:8080 \
             --html reports/load-nightly.html \
             --csv reports/load-nightly
-        continue-on-error: true
+        # Без continue-on-error: Locust возвращает ненулевой код при просадке
+        # метрик и при долях failures, а шаг молча отдавал зелёный отчёт — ровно
+        # тот случай, который он должен был ловить. Падение теперь уходит в
+        # «Notify on failure» ниже.
 
       - uses: actions/upload-artifact@v7
         if: always()

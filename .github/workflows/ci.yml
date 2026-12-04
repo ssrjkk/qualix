@@ -72,6 +72,16 @@ jobs:
       - name: Ruff format
         run: uv run ruff format --check .
 
+      # Отдельный шаг именно за config, а не за сами проверки: их дублируют
+      # ruff/mypy/bandit ниже. До #15 в конфиге был невалидный YAML
+      # (`additional_dependencies: [bandit[toml]]` без кавычек), и он оставался
+      # невидимым, потому что в CI этот файл никто не парсил. Версия пиннится:
+      # шаг должен падать предсказуемо, а не от обновления pre-commit на PyPI.
+      - name: Pre-commit config
+        run: |
+          uvx --from pre-commit==4.6.2 pre-commit validate-config .pre-commit-config.yaml
+          uvx --from pre-commit==4.6.2 pre-commit run --all-files
+
       - name: Mypy
         run: |
           uv run mypy app --no-error-summary 2>&1

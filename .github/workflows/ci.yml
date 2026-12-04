@@ -13,6 +13,10 @@ on:
         description: "Run load tests"
         type: boolean
         default: false
+      run_live_api:
+        description: "Run external tests against the real dummyjson.com"
+        type: boolean
+        default: false
 
 # Отменяем предыдущий запуск той же ветки (кроме main)
 concurrency:
@@ -211,7 +215,7 @@ jobs:
 
   # ── 4. INTEGRATION TESTS ───────────────────────────────────────────────────
   integration:
-    name: "Integration Tests (Postgres + Redis)"
+    name: "Integration Tests (Postgres + Redis + Kafka)"
     runs-on: ubuntu-24.04
     needs: pre-checks
     timeout-minutes: 15
@@ -236,6 +240,31 @@ jobs:
           --health-timeout 5s
           --health-retries 5
         ports: ["6379:6379"]
+      # Единственный тест на настоящем брокере (TestRealKafka) в каждом прогоне
+      # пропускался: skipif смотрит на 127.0.0.1:9092, а брокера в job не было.
+      # Сервис тот же образ/KRaft, что в docker-compose, только advertised
+      # listener — localhost, потому что раннер стучится в проброшенный порт.
+      kafka:
+        image: confluentinc/cp-kafka:7.7.0
+        env:
+          KAFKA_NODE_ID: 1
+          KAFKA_PROCESS_ROLES: broker,controller
+          KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+          KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+          KAFKA_CONTROLLER_QUORUM_VOTERS: "1@localhost:9093"
+          KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+          KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+          KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+          KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+          KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+          KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+          CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+        options: >-
+          --health-cmd "kafka-broker-api-versions --bootstrap-server localhost:9092"
+          --health-interval 10s
+          --health-timeout 10s
+          --health-retries 12
+        ports: ["9092:9092"]
     steps:
       - uses: actions/checkout@v7
 
@@ -266,6 +295,11 @@ jobs:
         env:
           DATABASE_URL: postgresql+asyncpg://qa:qa@localhost:5432/qualix
           REDIS_URL: redis://localhost:6379/0
+
+      # Прогон «зелёный, потому что ничего не проверял» здесь больше не проходит:
+      # skip в этом слое = незапущенная зависимость, а не успех.
+      - name: Fail on silently skipped tests
+        run: uv run python scripts/check_no_skips.py reports/junit-integration.xml
 
       - name: Show logs
         if: always()
@@ -435,6 +469,62 @@ jobs:
         with:
           files: reports/junit-external.xml
           check_name: "External API Tests"
+        continue-on-error: true
+
+  # ── 6b. EXTERNAL LIVE — тот же контракт против настоящего dummyjson.com ────
+  # Mock-слой остаётся в main CI (он детерминирован), но он проверяет только то,
+  # что наш клиент умеет разбирать заранее заготовленный ответ. Живой ответ
+  # может разойтись с фикстурой, и об этом узнаёшь только здесь.
+  external-live:
+    name: "External API Tests (live dummyjson.com)"
+    runs-on: ubuntu-24.04
+    needs: [unit, integration]
+    if: |
+      github.event_name == 'schedule' || github.event.inputs.run_live_api == 'true'
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with: { python-version: "${{ env.PYTHON_VERSION }}" }
+
+      - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          enable-cache: false
+
+      - uses: actions/cache@v6
+        with:
+          path: ${{ env.UV_CACHE_DIR }}
+          key: uv-${{ runner.os }}-${{ hashFiles('pyproject.toml', 'uv.lock') }}
+          restore-keys: uv-${{ runner.os }}-
+
+      - run: uv sync --locked --extra test
+
+      - name: Run external tests against the live API
+        run: |
+          mkdir -p reports
+          uv run pytest tests/external/ --live-api \
+            --junitxml=reports/junit-external-live.xml \
+            --override-ini="addopts=--strict-markers --tb=short -q" \
+            --benchmark-disable \
+            -q --no-cov
+
+      - name: Fail on silently skipped tests
+        run: uv run python scripts/check_no_skips.py reports/junit-external-live.xml
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: external-live-results
+          path: reports/
+          retention-days: 7
+
+      - name: Publish test results
+        uses: EnricoMi/publish-unit-test-result-action@v2
+        if: always()
+        with:
+          files: reports/junit-external-live.xml
+          check_name: "External API Tests (live)"
         continue-on-error: true
 
   # ── 7. E2E TESTS ───────────────────────────────────────────────────────────

@@ -65,14 +65,14 @@ async def login(
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> TokenResponse:
-    if settings.environment in ("test", "development"):
+    if settings.allow_test_users:
         test_users = {
-            "test_user": "test_pass",
-            "admin": "admin_pass",
-            "load_user": "pass",
+            "test_user": settings.test_user_password,
+            "admin": settings.admin_password,
+            "load_user": settings.load_user_password,
         }
         expected_pw = test_users.get(data.username)
-        if expected_pw is not None and hmac.compare_digest(expected_pw, data.password):
+        if expected_pw and hmac.compare_digest(expected_pw, data.password):
             token = _create_token(
                 data.username, settings.secret_key, settings.access_token_expire_minutes
             )

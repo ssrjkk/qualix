@@ -82,8 +82,10 @@ jobs:
       - name: Bandit SAST
         run: |
           mkdir -p reports
-          uv run bandit -r app/ --severity-level high -f txt
-          uv run bandit -r app/ -f json -o reports/bandit.json || true
+          # scripts/ тоже под прицелом: именно там жил shell=True, который
+          # скоуп "app/" никогда не видел.
+          uv run bandit -r app/ scripts/ --severity-level high -f txt
+          uv run bandit -r app/ scripts/ -f json -o reports/bandit.json || true
 
       # Проверка зависимостей обязана мочь упасть: прошлый шаг был
       # `safety check ... || true` и не блокировал ничего, а сам safety тянул
@@ -460,6 +462,14 @@ jobs:
         run: uv run playwright install chromium --with-deps
 
       - name: Start app stack
+        env:
+          # Тестовые логины в compose выключены по умолчанию — здесь они
+          # включены явно, потому что e2e вход в UI делает именно через них.
+          ENVIRONMENT: test
+          ALLOW_TEST_USERS: "1"
+          TEST_USER_PASSWORD: test_pass
+          ADMIN_PASSWORD: admin_pass
+          LOAD_USER_PASSWORD: pass
         run: |
           docker compose up -d --build app 2>&1
           BUILD_EXIT=$?
@@ -964,6 +974,13 @@ jobs:
       # В реальном деплое здесь был бы kubectl rollout / helm upgrade
       # Для демо — поднимаем локально из только что собранного образа
       - name: Start app from built image
+        env:
+          # Смоук логинится test_user/test_pass — флаг нужен явно.
+          ENVIRONMENT: test
+          ALLOW_TEST_USERS: "1"
+          TEST_USER_PASSWORD: test_pass
+          ADMIN_PASSWORD: admin_pass
+          LOAD_USER_PASSWORD: pass
         run: |
           docker compose up -d app
           for i in $(seq 1 30); do
@@ -1090,6 +1107,14 @@ jobs:
       - run: uv sync --locked --extra test --extra load
 
       - name: Start app stack
+        env:
+          # Locust долбит load_user/pass (tests/load/locustfile.py) — без флага
+          # он получил бы 401 на всех сценариях.
+          ENVIRONMENT: test
+          ALLOW_TEST_USERS: "1"
+          TEST_USER_PASSWORD: test_pass
+          ADMIN_PASSWORD: admin_pass
+          LOAD_USER_PASSWORD: pass
         run: |
           docker compose up -d app
           for i in $(seq 1 30); do

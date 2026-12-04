@@ -42,10 +42,10 @@ test-schemathesis: ## Schemathesis OpenAPI fuzzing
 	python -m app.api.openapi > openapi.json
 	pytest tests/api/test_schemathesis.py -v --no-cov
 
-test-e2e: ## E2E тесты (нужен запущенный app: make up)
+test-e2e: ## E2E тесты (нужен app с тестовыми логинами: ALLOW_TEST_USERS=1 в .env, затем make up)
 	E2E_TRACE=1 pytest tests/e2e/ -m e2e --no-cov --headed=false -n 4
 
-test-load: ## Load тест (30s smoke, нужен make up)
+test-load: ## Load тест (30s smoke, нужен app с тестовыми логинами: ALLOW_TEST_USERS=1 в .env)
 	locust -f tests/load/locustfile.py --headless \
 		-u 50 -r 10 -t 30s \
 		--host http://localhost:8080 \

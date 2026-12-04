@@ -331,7 +331,7 @@ lint → unit (+codecov) → integration → api → contract → e2e → allure
 coverage-badge → docker → staging → load → release
 ```
 
-- Coverage enforcement: `fail_under=80`, branch coverage
+- Контроль покрытия: branch coverage включён; в CI джобы unit и API падают ниже `--cov-fail-under=60` (оба входят в quality gate), а сводный badge-прогон — он запускается на `main` после гейта — ниже `95`. Локально `pyproject.toml` и `make test-unit` используют `fail_under=80`
 - Zero-downtime deploy: k8s RollingUpdate, maxUnavailable=0
 - HPA: автомасштабирование по CPU/memory (min=2, max=10)
 - Dependabot: weekly updates для pip, Docker, GitHub Actions

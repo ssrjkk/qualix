@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+_Nothing is waiting here: the readiness fix and the CI/docs work below shipped as [1.5.1]._
+
+## [1.5.1] - 2026-12-04
+
+The released `v1.5.0` tag (`5ed7eba4e1df`) predates the `/health/ready` fix — that build still answers
+200 with `status: "down"` while `infra/k8s/deployment.yaml` uses the path as its `readinessProbe`, and
+it reports itself as `1.5.0` exactly like the fixed code does. 1.5.1 exists so the behaviour has a
+number of its own: `app/__init__.py::__version__`, `pyproject.toml` and the `qualix` entry of
+`uv.lock` move together, `test_version_matches_pyproject` pins the constant against `pyproject.toml`,
+and every CI job runs `uv sync --locked`, which refuses a lockfile that drifted from it.
+
 ### Fixed
 
 - **health**: `/health/ready` answered HTTP 200 while reporting `status: "down"`. The path is the
@@ -50,6 +61,14 @@
   (1 пропускается») убрана: с #22 в этом слое `tests=32 skipped=0`, и вместо неё сказано, что слой
   крутится на живых Postgres, Redis и Kafka. Длительность в терминале взята из `junit-unit.xml`
   этого прогона (`time="63.457"` → `319 passed in 63.46s`), id прогона в подписях — тот же.
+- Оба README утверждали «Coverage enforcement: `fail_under=80`». Это не тот номер, который проверяет
+  CI: `pyproject.toml` действительно содержит `fail_under = 80`, и `make test-unit` передаёт
+  `--cov-fail-under=80`, но в `.github/workflows/ci.yml` стоят `--cov-fail-under=60` (джобы unit и API,
+  оба входят в `quality-gate.needs`) и `--cov-fail-under=95` (сводный `coverage-badge`, у которого
+  `if: needs.quality-gate.result == 'success' && github.ref == 'refs/heads/main'` — на PR он не
+  запускается вовсе). Строка переписана так, как считает гейт; ветвление подтверждено логом прогона
+  `47398196093` — «Required test coverage of 60% reached. Total coverage: 78.73%» в шаге unit и
+  «Required test coverage of 95% reached. Total coverage: 98.69%» в шаге badge.
 
 ## [1.5.0] - 2026-12-04
 

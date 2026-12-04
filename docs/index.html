@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Qualix — платформа автоматизации качества: 317 тестов на шести слоях</title>
-<meta name="description" content="Qualix прогоняет 317 тестов через шесть слоёв проверок — от юнит-тестов до security hardening — и собирает единый отчёт прогона. Python · FastAPI · pytest · Playwright · Locust.">
+<title>Qualix — платформа автоматизации качества: 505 тестов на шести слоях</title>
+<meta name="description" content="Qualix прогоняет 505 тестов через шесть слоёв проверок — от юнит-тестов до security hardening — и собирает единый отчёт прогона. Python · FastAPI · pytest · Playwright · Locust.">
 <link rel="canonical" href="https://ssrjkk.github.io/qualix/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Qualix">
@@ -161,7 +161,7 @@ button{font:inherit;cursor:pointer}
 .board-total b{color:var(--ink);font-weight:600}
 .cov{display:flex;align-items:center;gap:10px;font-family:var(--font-mono);font-size:12.5px;color:var(--muted)}
 .cov-bar{width:120px;height:8px;border-radius:99px;background:var(--bg-band);overflow:hidden}
-.cov-bar i{display:block;height:100%;width:85%;border-radius:99px;background:var(--primary);transform:scaleX(0);transform-origin:left}
+.cov-bar i{display:block;height:100%;width:98.66%;border-radius:99px;background:var(--primary);transform:scaleX(0);transform-origin:left}
 .board-tag{
   position:absolute;right:-18px;bottom:-20px;
   background:var(--card);border:1px solid var(--border);border-radius:16px;
@@ -487,7 +487,7 @@ button{font:inherit;cursor:pointer}
     <div class="hero-copy">
       <p class="hero-chip"><span class="dot" aria-hidden="true"></span>Платформа автоматизации качества</p>
       <h1>Шесть слоёв между коммитом <span class="h1-soft">и продакшеном</span></h1>
-      <p class="hero-sub">Qualix прогоняет 317 тестов через шесть уровней проверок — от юнит-тестов до security hardening — и собирает единый отчёт. Не «зелёный билд», а доказанная готовность: покрытие 85%+, контракты на месте, кластер ждёт.</p>
+      <p class="hero-sub">Qualix прогоняет 505 тестов через шесть уровней проверок — от юнит-тестов до security hardening — и собирает единый отчёт. Не «зелёный билд», а доказанная готовность: покрытие 98.66%, контракты на месте, кластер ждёт.</p>
       <div class="hero-cta">
         <a class="btn btn-primary" href="#story">Пройти шесть слоёв</a>
         <a class="btn btn-ghost" href="https://github.com/ssrjkk/qualix" target="_blank" rel="noopener">Репозиторий ↗</a>
@@ -496,7 +496,7 @@ button{font:inherit;cursor:pointer}
     </div>
 
     <div class="board-wrap">
-      <div class="board" role="img" aria-label="Мокап прогона Qualix: шесть слоёв проверок, все слои пройдены, 317 тестов, покрытие 85%+">
+      <div class="board" role="img" aria-label="Мокап прогона Qualix: шесть слоёв проверок, все слои пройдены, 505 тестов, покрытие 98.66%">
         <div class="board-head">
           <span class="board-title">QUALIX · ПРОГОН</span>
           <span class="board-badge">все слои зелёные</span>
@@ -538,8 +538,8 @@ button{font:inherit;cursor:pointer}
           <span class="b-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5 9.5 18 20 6.5"/></svg></span>
         </div>
         <div class="board-foot">
-          <span class="board-total">итого: <b>317 тестов</b> · 6 слоёв</span>
-          <span class="cov">покрытие <span class="cov-bar"><i></i></span> 85%+</span>
+          <span class="board-total">итого: <b>505 тестов</b> · 6 слоёв</span>
+          <span class="cov">покрытие <span class="cov-bar"><i></i></span> 98.66%</span>
         </div>
       </div>
       <p class="board-tag">
@@ -559,12 +559,12 @@ button{font:inherit;cursor:pointer}
   <div class="wrap">
     <div class="metrics">
       <div class="metric" data-reveal>
-        <p class="metric-v">317</p>
-        <p class="metric-l">тестов в репозитории — от быстрой проверки функции до нагрузочного сценария</p>
+        <p class="metric-v">505</p>
+        <p class="metric-l">тестов в репозитории · junit прогона CI #47348519971: юниты 318, интеграция 32 (1 пропускается), API 77, контракты 11, внешние API 52, e2e 15</p>
       </div>
       <div class="metric" data-reveal>
-        <p class="metric-v">85<small>%+</small></p>
-        <p class="metric-l">покрытие кода автотестами — порог, ниже которого релиз не проходит</p>
+        <p class="metric-v">98.66<small>%</small></p>
+        <p class="metric-l">покрытие app/: строки и ветки. Полный прогон CI падает ниже 95% — badge job считает эту же цифру</p>
       </div>
       <div class="metric" data-reveal>
         <p class="metric-v">6</p>
@@ -799,10 +799,10 @@ button{font:inherit;cursor:pointer}
           <div class="ch-visual" data-reveal>
             <div class="v-card v-report" role="img" aria-label="Итоговый отчёт прогона: зависимости, заголовки и конфигурация проверены, полный отчёт после каждого прогона">
               <div class="vr-head"><b>QUALITY REPORT</b><span>итог прогона</span></div>
-              <div class="vr-row"><span class="vr-ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9.5 18 20 6.5"/></svg></span><span class="k">зависимости: известные уязвимости</span><span class="v">0</span></div>
+              <div class="vr-row"><span class="vr-ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9.5 18 20 6.5"/></svg></span><span class="k">trivy в образе: CRITICAL / HIGH</span><span class="v">0</span></div>
               <div class="vr-row"><span class="vr-ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9.5 18 20 6.5"/></svg></span><span class="k">заголовки безопасности</span><span class="v">ок</span></div>
               <div class="vr-row"><span class="vr-ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9.5 18 20 6.5"/></svg></span><span class="k">конфигурация k8s · пробы здоровья</span><span class="v">ок</span></div>
-              <div class="vr-row"><span class="vr-ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9.5 18 20 6.5"/></svg></span><span class="k">покрытие</span><span class="v">85%+</span></div>
+              <div class="vr-row"><span class="vr-ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9.5 18 20 6.5"/></svg></span><span class="k">покрытие app/ · строки + ветки</span><span class="v">98.66%</span></div>
               <p class="vr-foot">полный отчёт собирается после каждого прогона всех слоёв</p>
             </div>
           </div>
@@ -819,7 +819,7 @@ button{font:inherit;cursor:pointer}
       <div class="sec-head" style="margin-bottom:0">
         <span class="sec-kicker">демо</span>
         <h2 class="sec-title">Прогон модульного слоя</h2>
-        <p class="sec-sub">Миниатюра первого слоя — момента, когда 317 тестов только начинают путь. Запустите и посмотрите, как выглядит обратная связь за секунды.</p>
+        <p class="sec-sub">Миниатюра первого слоя — момента, когда 318 юнитов только начинают путь. Запустите и посмотрите, как выглядит обратная связь за секунды.</p>
       </div>
       <div class="demo-actions">
         <button class="btn btn-accent demo-run" type="button" id="run-btn">Запустить прогон</button>
@@ -827,22 +827,21 @@ button{font:inherit;cursor:pointer}
       </div>
       <p class="demo-note">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M12 11.5V16"/></svg>
-        Локальная иллюстрация. Не подключается к сервисам — вывод собран заранее, чтобы показать формат обратной связи.
+        Локальная иллюстрация. Не подключается к сервисам — цифры взяты из реального прогона CI #47348519971, чтобы показать формат обратной связи.
       </p>
     </div>
     <div class="terminal" id="terminal" data-reveal aria-label="Иллюстрация вывода прогона юнит-тестов" role="img">
       <div class="term-bar" aria-hidden="true"><i></i><i></i><i></i><span>pytest · модульный слой</span></div>
-      <div class="t-line t-cmd">pytest tests/unit -q</div>
-      <div class="t-line t-info">collected 128 items</div>
-      <div class="t-line"><span class="t-file">tests/unit/test_config.py</span><span class="t-dots">................</span><span class="t-pct">[ 12%]</span></div>
-      <div class="t-line"><span class="t-file">tests/unit/test_validators.py</span><span class="t-dots">................</span><span class="t-pct">[ 25%]</span></div>
-      <div class="t-line"><span class="t-file">tests/unit/test_models.py</span><span class="t-dots">................</span><span class="t-pct">[ 37%]</span></div>
-      <div class="t-line"><span class="t-file">tests/unit/test_storage.py</span><span class="t-dots">................</span><span class="t-pct">[ 50%]</span></div>
-      <div class="t-line"><span class="t-file">tests/unit/test_auth_logic.py</span><span class="t-dots">................</span><span class="t-pct">[ 62%]</span></div>
-      <div class="t-line"><span class="t-file">tests/unit/test_formatting.py</span><span class="t-dots">................</span><span class="t-pct">[ 75%]</span></div>
-      <div class="t-line"><span class="t-file">tests/unit/test_serializers.py</span><span class="t-dots">................</span><span class="t-pct">[ 87%]</span></div>
-      <div class="t-line"><span class="t-file">tests/unit/test_utils.py</span><span class="t-dots">................</span><span class="t-pct">[100%]</span></div>
-      <div class="t-line t-ok">128 passed in 4.21s</div>
+      <div class="t-line t-cmd">pytest tests/unit/ -m unit -q</div>
+      <div class="t-line t-info">collected 318 items</div>
+      <div class="t-line"><span class="t-file">tests/unit/test_app_factory.py</span><span class="t-dots">................</span><span class="t-pct">[ 26%]</span></div>
+      <div class="t-line"><span class="t-file">tests/unit/test_auth_router.py</span><span class="t-dots">................</span><span class="t-pct">[ 38%]</span></div>
+      <div class="t-line"><span class="t-file">tests/unit/test_config.py</span><span class="t-dots">................</span><span class="t-pct">[ 43%]</span></div>
+      <div class="t-line"><span class="t-file">tests/unit/test_middleware.py</span><span class="t-dots">................</span><span class="t-pct">[ 52%]</span></div>
+      <div class="t-line"><span class="t-file">tests/unit/test_models.py</span><span class="t-dots">................</span><span class="t-pct">[ 64%]</span></div>
+      <div class="t-line"><span class="t-file">tests/unit/test_security.py</span><span class="t-dots">................</span><span class="t-pct">[ 81%]</span></div>
+      <div class="t-line"><span class="t-file">tests/unit/test_validators.py</span><span class="t-dots">................</span><span class="t-pct">[ 98%]</span></div>
+      <div class="t-line t-ok">318 passed in 58.79s</div>
       <span class="t-caret" aria-hidden="true"></span>
     </div>
   </div>
@@ -854,7 +853,7 @@ button{font:inherit;cursor:pointer}
   <svg class="cta-blob b" viewBox="0 0 560 560" fill="none" aria-hidden="true"><path d="M280 40c130-36 270 60 278 190s-115 220-260 230S30 350 30 240 150 76 280 40Z" fill="#DCF3E4"/></svg>
   <div class="wrap">
     <h2 data-reveal>Качество — это доказательство, а не обещание</h2>
-    <p data-reveal>Qualix — открытая платформа автоматизации качества. Шесть слоёв проверок, 317 тестов и отчёт, который можно показать. Код, тесты и архитектура — в репозитории.</p>
+    <p data-reveal>Qualix — открытая платформа автоматизации качества. Шесть слоёв проверок, 505 тестов и отчёт, который можно показать. Код, тесты и архитектура — в репозитории.</p>
     <div class="cta-actions" data-reveal>
       <a class="btn btn-primary" href="https://github.com/ssrjkk/qualix" target="_blank" rel="noopener">Репозиторий Qualix ↗</a>
       <a class="btn btn-ghost" href="#demo">Посмотреть демо</a>

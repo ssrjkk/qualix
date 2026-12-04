@@ -67,6 +67,7 @@ qualix implements multiple layers of security:
 
 ### Data Protection
 - **No secrets in code**: all sensitive data via environment variables
+- **No built-in accounts**: the `test_user` / `admin` / `load_user` logins exist only when `ALLOW_TEST_USERS=1` with passwords supplied from the environment; `ENVIRONMENT=production` with the flag on aborts at startup
 - **Kubernetes sealed-secrets**: encrypted secrets in GitOps workflow
 - **Decimal for money**: `PaymentRequest.amount` uses `Decimal`, not `float` (prevents precision errors)
 - **Input validation**: Pydantic validators with strict type checking
@@ -74,7 +75,7 @@ qualix implements multiple layers of security:
 
 ### Infrastructure
 - **Bandit SAST**: static analysis in CI pipeline
-- **Safety dependency scan**: checks for known vulnerable dependencies
+- **pip-audit dependency scan**: checks the locked dependency set for known vulnerable versions
 - **Trivy container scanning**: Docker image vulnerability detection
 - **Dependabot**: weekly automated dependency updates
 - **pre-commit hooks**: bandit SAST + detect-private-key before every commit

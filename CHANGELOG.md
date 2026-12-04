@@ -1,5 +1,40 @@
 # Changelog
 
+## [Unreleased]
+
+### Security
+
+- **pre-commit**: `.pre-commit-config.yaml` was invalid YAML — `additional_dependencies: [bandit[toml]]`
+  put a nested `[` inside an unquoted flow sequence, so `pre-commit` aborted before running any hook.
+  Quoted to `["bandit[toml]"]`; `pre-commit validate-config` now passes.
+- **auth**: test logins are no longer implied by `ENVIRONMENT`. `app/api/auth.py` accepted
+  `test_user/test_pass`, `admin/admin_pass` and `load_user/pass` whenever the environment was `test` or
+  `development`, and `docker-compose.yml` shipped `ENVIRONMENT: test` — a plain `docker compose up`
+  produced a service with a known admin password. The logins are now gated behind an explicit
+  `ALLOW_TEST_USERS=1` with every password read from the environment, an unconfigured password cannot
+  authenticate, and `Settings` refuses to start when the flag is on under `ENVIRONMENT=production`.
+- **docker**: `docker-compose.yml` defaults to `ENVIRONMENT: development` with the flag off, and
+  `POSTGRES_*` / `SECRET_KEY` are interpolated from the environment, which is what `.env.example`
+  already advertised.
+- **bandit**: the `[tool.bandit]` `tests` allowlist limited the SAST gate to 20 checks and dropped
+  B104/B105/B106/B107 (hardcoded password class), so it could not fail on the finding class it exists
+  for. Allowlist removed — full check set reports 0 issues on `app/`. CI now also scans `scripts/`,
+  where the one real `shell=True` lived and which the `app/`-only scope never read.
+- **scripts**: `scripts/mutation_test.py` runs pytest as an argv list instead of `shell=True`, which
+  also retires the quoting loop that was meant to compensate for it.
+
+### Docs
+
+- README (en/ru) and SECURITY.md claimed a `Safety` dependency scan; CI runs `pip-audit` since the
+  `safety check ... || true` step was replaced. Claims corrected, and the new `ALLOW_TEST_USERS`
+  behaviour documented.
+
+### Testing
+
+- 16 new unit tests: the flag is the only way to unlock test logins in any environment, an empty
+  configured password blocks login, passwords come from settings rather than source, and production +
+  `ALLOW_TEST_USERS=1` fails at startup. Each was verified red against the pre-fix code.
+
 ## [1.1.0] - 2026-09-29
 
 ### Security Hardening

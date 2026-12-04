@@ -104,7 +104,8 @@ make up
 
 **Audit:**
 - No secrets in code (environment variables only)
-- Bandit SAST + Safety dependency scanning in CI
+- Test-only logins are off by default: enable with `ALLOW_TEST_USERS=1` and passwords from env; the app refuses to start with them enabled under `ENVIRONMENT=production`
+- Bandit SAST (app + scripts) + pip-audit dependency scanning in CI
 - pre-commit hooks for private key detection
 - See [SECURITY.md](SECURITY.md) for full policy
 
@@ -242,7 +243,7 @@ graph TB
 - Rate limit headers on all responses (X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset)
 
 **Infrastructure:**
-- Bandit SAST + Safety dependency scanning
+- Bandit SAST + pip-audit dependency scanning
 - Trivy container scanning
 - Dependabot weekly updates
 - pre-commit hooks (bandit, detect-private-key)
@@ -325,7 +326,7 @@ make clean             # remove artifacts
 17-job GitHub Actions pipeline:
 
 ```
-lint → unit (+codecov) → integration → api → contract → e2e → allure → 
+lint → unit (+codecov) → integration → api → contract → e2e → allure →
 coverage-badge → docker → staging → load → release
 ```
 

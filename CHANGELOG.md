@@ -2,7 +2,17 @@
 
 ## [Unreleased]
 
-_Nothing outstanding: everything accumulated after 1.1.0 shipped in 1.5.0._
+### Fixed
+
+- **health**: `/health/ready` answered HTTP 200 while reporting `status: "down"`. The path is the
+  `readinessProbe` in `infra/k8s/deployment.yaml`, and kubelet treats 200-399 as success — so a pod
+  whose database refuses connections stayed in the Service endpoint and kept receiving traffic.
+  A down dependency now answers 503. Redis alone still degrades to 200: the cache and the rate
+  limiter fall back in-process, and removing the pod from rotation is not the response to that.
+  The code is declared for the route in the OpenAPI schema, and both READMEs state it.
+  4 new tests in `TestReadinessProbeFailureModes`; each was verified red against the old handler —
+  deleting the `response.status_code = 503` branch fails 3 of them, deleting
+  `responses={503: …}` from the decorator fails the schema test.
 
 ## [1.5.0] - 2026-12-04
 

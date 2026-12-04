@@ -184,7 +184,7 @@ graph TB
 - `POST /api/v1/auth/login` — HMAC-SHA256 token
 - `GET/POST/PUT/DELETE /api/v1/users` — CRUD operations
 - `GET /health` — liveness probe
-- `GET /health/ready` — readiness probe
+- `GET /health/ready` — readiness probe (503 while a required dependency is down)
 - `GET /metrics` — Prometheus metrics
 
 ## Test Layers

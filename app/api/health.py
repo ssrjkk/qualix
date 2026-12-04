@@ -1,7 +1,7 @@
 """
 Детальный health endpoint — отдельные статусы для каждой зависимости.
 /health        — liveness probe (k8s): быстро, без IO
-/health/ready  — readiness probe (k8s): проверяет DB + Redis
+/health/ready  — readiness probe (k8s): 503, когда обязательная зависимость лежит
 """
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ from __future__ import annotations
 import time
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -63,14 +63,24 @@ async def liveness(settings: Settings = Depends(get_settings)) -> dict[str, Any]
     return {"status": "ok", "environment": settings.environment}
 
 
-@router.get("/health/ready", response_model=HealthResponse)
+@router.get(
+    "/health/ready",
+    response_model=HealthResponse,
+    responses={503: {"description": "Обязательная зависимость (PostgreSQL) лежит."}},
+)
 async def readiness(
+    response: Response,
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> HealthResponse:
     """
-    Readiness probe — k8s не шлёт трафик пока этот endpoint не вернёт ok.
+    Readiness probe — k8s не шлёт трафик, пока этот endpoint не вернёт ok.
     Проверяет реальные зависимости: DB, Redis.
+
+    HTTP-код — часть контракта, а не украшение: kubelet считает успехом 200–399,
+    поэтому «status: down» в теле при 200 означал бы, что под с мёртвой базой
+    остаётся в эндпоинте. Мёртвая база → 503. Redis — деградируемое состояние
+    (кэш и rate-limit падают на память), поэтому degraded остаётся 200.
     """
     components: dict[str, ComponentStatus] = {}
     overall = "ok"
@@ -103,6 +113,9 @@ async def readiness(
         if overall == "ok":
             overall = "degraded"
         logger.warning("health_redis_check_failed", error=str(e))
+
+    if overall == "down":
+        response.status_code = 503
 
     return HealthResponse(
         status=overall,  # type: ignore[arg-type]

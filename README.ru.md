@@ -246,12 +246,18 @@ graph TB
 
 ## Мониторинг
 
+Дашборды подняты только под профилем Compose и слушают исключительно `127.0.0.1`:
+
+```bash
+GRAFANA_ADMIN_PASSWORD=<свой-пароль> docker compose --profile monitoring up -d
+```
+
 ```bash
 # Prometheus метрики
 curl http://localhost:8080/metrics
 
-# Grafana дашборд
-open http://localhost:3000  # admin:changeme
+# Grafana дашборд (логин: admin + тот GRAFANA_ADMIN_PASSWORD, что экспортировали)
+open http://localhost:3000
 
 # Allure отчёты
 open http://localhost:4040

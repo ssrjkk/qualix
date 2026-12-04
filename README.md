@@ -252,12 +252,18 @@ Full details: [SECURITY.md](SECURITY.md)
 
 ## Monitoring
 
+Dashboards live behind a Compose profile and bind to `127.0.0.1` only:
+
+```bash
+GRAFANA_ADMIN_PASSWORD=<your-password> docker compose --profile monitoring up -d
+```
+
 ```bash
 # Prometheus metrics
 curl http://localhost:8080/metrics
 
-# Grafana dashboard
-open http://localhost:3000  # admin:changeme
+# Grafana dashboard (login: admin + the GRAFANA_ADMIN_PASSWORD you exported)
+open http://localhost:3000
 
 # Allure reports
 open http://localhost:4040

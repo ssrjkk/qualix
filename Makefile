@@ -6,13 +6,13 @@ help: ## Показать доступные команды
 # ── Docker ────────────────────────────────────────────────────────────────────
 
 up: ## Поднять все сервисы (postgres, redis, kafka, allure, grafana)
-	docker compose up -d
+	docker compose --profile monitoring up -d
 	@echo "✓ app:     http://localhost:8080"
 	@echo "✓ allure:  http://localhost:4040"
-	@echo "✓ grafana: http://localhost:3000"
+	@echo "✓ grafana: http://localhost:3000 (пароль — GRAFANA_ADMIN_PASSWORD из окружения)"
 
 down: ## Остановить все сервисы
-	docker compose down -v
+	docker compose --profile monitoring down -v
 
 # ── Тесты по слоям ───────────────────────────────────────────────────────────
 

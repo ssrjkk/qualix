@@ -56,6 +56,15 @@ def _docker_available() -> bool:
 
 DOCKER_UP = _docker_available()
 
+# Тестовые логины живут за явным флагом, поэтому фикстуры auth_headers и
+# admin_headers включают их сами — вместе с паролями, которые читает app.api.auth.
+TEST_USER_KWARGS: dict[str, object] = {
+    "allow_test_users": True,
+    "test_user_password": "test_pass",
+    "admin_password": "admin_pass",
+    "load_user_password": "pass",
+}
+
 
 # ── Settings ──────────────────────────────────────────────────────────────────
 
@@ -68,6 +77,7 @@ if "DATABASE_URL" in __import__("os").environ:
             redis_url=__import__("os").environ.get("REDIS_URL", "redis://localhost:6379/0"),
             environment="test",
             secret_key="test-secret-key-32chars!",
+            **TEST_USER_KWARGS,
         )
 
 elif DOCKER_UP:
@@ -95,6 +105,7 @@ elif DOCKER_UP:
             redis_url=redis_url,
             environment="test",
             secret_key="test-secret-key-32chars!",
+            **TEST_USER_KWARGS,
         )
 else:
 
@@ -105,6 +116,7 @@ else:
             redis_url="redis://localhost:6379/0",
             environment="test",
             secret_key="test-secret-key-32chars!",
+            **TEST_USER_KWARGS,
         )
 
 

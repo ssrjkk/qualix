@@ -60,3 +60,40 @@ class TestSettingsSources:
         assert s.access_token_expire_minutes == 30
         assert s.redis_url == "redis://localhost:6379/0"
         assert s.kafka_bootstrap == "localhost:9092"
+        assert s.allow_test_users is False
+
+
+@pytest.mark.unit
+class TestTestUsersGate:
+    """ALLOW_TEST_USERS включает тестовые логины и не переживает production-старт."""
+
+    def test_production_with_test_users_refuses_to_start(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("ENVIRONMENT", "production")
+        monkeypatch.setenv("SECRET_KEY", "prod-secret-key-for-tests-only!!")
+        monkeypatch.setenv("ALLOW_TEST_USERS", "1")
+        monkeypatch.setenv("ADMIN_PASSWORD", "admin_pass")
+        with pytest.raises(ValidationError, match="allow_test_users cannot be enabled"):
+            Settings()
+
+    @pytest.mark.parametrize("environment", ["development", "test", "staging"])
+    def test_flag_reads_from_env(self, environment: str, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("ENVIRONMENT", environment)
+        monkeypatch.setenv("SECRET_KEY", "prod-secret-key-for-tests-only!!")
+        monkeypatch.setenv("ALLOW_TEST_USERS", "1")
+        monkeypatch.setenv("TEST_USER_PASSWORD", "from-env-1")
+        monkeypatch.setenv("ADMIN_PASSWORD", "from-env-2")
+        monkeypatch.setenv("LOAD_USER_PASSWORD", "from-env-3")
+        s = Settings()
+        assert s.allow_test_users is True
+        assert (s.test_user_password, s.admin_password, s.load_user_password) == (
+            "from-env-1",
+            "from-env-2",
+            "from-env-3",
+        )
+
+    def test_test_users_off_by_default_outside_production(self) -> None:
+        s = Settings(environment="development", secret_key="dev-secret-key-for-tests-only!!")
+        assert s.allow_test_users is False
+        assert s.admin_password == ""

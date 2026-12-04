@@ -11,6 +11,10 @@ class Settings(BaseSettings):
     environment: str = "development"
     secret_key: str = ""
     access_token_expire_minutes: int = 30
+    allow_test_users: bool = False
+    test_user_password: str = ""
+    admin_password: str = ""
+    load_user_password: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
@@ -23,4 +27,10 @@ class Settings(BaseSettings):
             # репликами и после рестарта — конфигурацию видно сразу.
             raise ValueError("secret_key must be set in production environment")
         self.secret_key = secrets.token_urlsafe(32)
+        return self
+
+    @model_validator(mode="after")
+    def _reject_test_users_in_production(self) -> "Settings":
+        if self.allow_test_users and self.environment == "production":
+            raise ValueError("allow_test_users cannot be enabled in production environment")
         return self

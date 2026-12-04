@@ -61,6 +61,15 @@ jobs:
         continue-on-error: true  # сеть может быть нестабильной
 
       - name: Load test
+        env:
+          # Locust логинится load_user/pass — в compose этот вход выключен по
+          # умолчанию, поэтому включаем явно. Без флага шаг под continue-on-error
+          # тихо отдал бы отчёт со 100% failures.
+          ENVIRONMENT: test
+          ALLOW_TEST_USERS: "1"
+          TEST_USER_PASSWORD: test_pass
+          ADMIN_PASSWORD: admin_pass
+          LOAD_USER_PASSWORD: pass
         run: |
           docker compose up -d app
           for i in $(seq 1 30); do

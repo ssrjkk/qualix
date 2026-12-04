@@ -45,15 +45,9 @@ def replace_in_file(text: str, old: str, new: str) -> str:
 
 
 def run_tests(test_args: list[str]) -> tuple[bool, str, float]:
-    # Quote -k values to prevent shell word splitting
-    quoted: list[str] = []
-    for a in test_args:
-        if a.startswith("-") and len(quoted) > 0 and quoted[-1] == "-k":
-            a = f'"{a}"'
-        quoted.append(a)
-    cmd = f"{sys.executable} -m pytest {BASE_TEST_ARGS} {' '.join(quoted)}"
+    cmd = [sys.executable, "-m", "pytest", *BASE_TEST_ARGS.split(), *test_args]
     start = time.perf_counter()
-    result = subprocess.run(cmd, capture_output=True, text=True, cwd=str(REPO), shell=True)
+    result = subprocess.run(cmd, capture_output=True, text=True, cwd=str(REPO))
     elapsed = time.perf_counter() - start
     return result.returncode == 0, result.stdout + result.stderr, elapsed
 

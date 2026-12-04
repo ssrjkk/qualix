@@ -3,7 +3,14 @@ repos:
     rev: v5.0.0
     hooks:
       - id: trailing-whitespace
+        # два пробела в конце строки markdown — жёсткий перенос, не мусор: без
+        # этого флага хук склеивал «**Статус:** Accepted» и «**Дата:** …» в ADR.
+        args: [--markdown-linebreak-ext=md]
       - id: end-of-file-fixer
+        # .github/badges/coverage.svg генерирует job coverage-badge (genbadge) и
+        # коммитит ботом в main без финального перевода строки — любая правка
+        # файла_CI возвращает хук в красное на следующей ветке.
+        exclude: ^\.github/badges/
       - id: check-yaml
       - id: check-toml
       - id: check-json
@@ -28,10 +35,19 @@ repos:
       - id: mypy
         additional_dependencies:
           - pydantic
+          - pydantic-settings
           - sqlalchemy
           - fastapi
+          - bcrypt
           - types-redis
-          - types-bcrypt
+          # types-bcrypt удалён: такого пакета на PyPI нет (HTTP 404), и из-за него
+          # окружение хука не собиралось вообще — pre-commit падал до запуска hook'ов.
+          # bcrypt 5.0.0 (запинен в uv.lock) идёт с собственным py.typed, а в
+          # [tool.mypy] и так стоит ignore_missing_imports = true.
+          # pydantic-settings/bcrypt добавлены: без них хук краснел на
+          # «Class cannot subclass "BaseSettings" (has type "Any")» и
+          # no-any-return в app/security.py, хотя CI зелёный — там mypy запускается
+          # через uv run уже с зависимостями проекта.
         args: [app]
         pass_filenames: false
         verbose: true
@@ -40,6 +56,10 @@ repos:
     rev: 1.8.3
     hooks:
       - id: bandit
-        args: [-c, pyproject.toml]
-        additional_dependencies: [bandit[toml]]
+        # pass_filenames: false означает, что цель задаём мы: без -r app/ scripts/
+        # bandit получает только конфиг и выходит кодом 2 (usage).
+        # --severity-level high совпадает с блокирующим шагом CI: на LOW-классе
+        # (B404 «import subprocess») хук иначе краснел бы на каждом коммите.
+        args: [-c, pyproject.toml, -r, app/, scripts/, --severity-level, high]
+        additional_dependencies: ["bandit[toml]"]
         pass_filenames: false

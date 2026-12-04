@@ -27,11 +27,19 @@ def _make_user(email: str = "u@t.com", password: str = "Pass1!") -> UserORM:
     return u
 
 
-def _mock_settings(secret: str = "test-secret-key-32chars!") -> MagicMock:
+def _mock_settings(
+    secret: str = "test-secret-key-32chars!",
+    *,
+    allow_test_users: bool = True,
+) -> MagicMock:
     s = MagicMock()
     s.secret_key = secret
     s.access_token_expire_minutes = 30
     s.environment = "test"
+    s.allow_test_users = allow_test_users
+    s.test_user_password = "test_pass"
+    s.admin_password = "admin_pass"
+    s.load_user_password = "pass"
     return s
 
 
@@ -135,3 +143,61 @@ class TestProductionDisablesTestUsers:
         assert exc.value.status_code == 401
         # запрос ушёл в реальные креды, а не в hardcoded-словарь
         repo.return_value.get_by_email.assert_awaited_once_with(username)
+
+
+@pytest.mark.unit
+class TestAllowTestUsersGate:
+    """ALLOW_TEST_USERS — единственный выключатель тестовых логинов."""
+
+    @pytest.mark.parametrize("environment", ["test", "development", "staging"])
+    @pytest.mark.parametrize(
+        ("username", "password"),
+        [
+            ("test_user", "test_pass"),
+            ("admin", "admin_pass"),
+            ("load_user", "pass"),
+        ],
+    )
+    async def test_flag_off_blocks_test_logins_in_any_environment(
+        self, username: str, password: str, environment: str
+    ) -> None:
+        s = _mock_settings(allow_test_users=False)
+        s.environment = environment
+        with patch("app.api.auth.UserRepository") as repo:
+            repo.return_value.get_by_email = AsyncMock(return_value=None)
+            with pytest.raises(HTTPException) as exc:
+                await auth_module.login(
+                    data=auth_module.LoginRequest(username=username, password=password),
+                    db=AsyncMock(),
+                    settings=s,
+                )
+        assert exc.value.status_code == 401
+        repo.return_value.get_by_email.assert_awaited_once_with(username)
+
+    async def test_flag_on_without_configured_password_blocks_login(self) -> None:
+        """ALLOW_TEST_USERS=1 с пустым паролем из env не пускает внутрь по пустому паролю."""
+        s = _mock_settings()
+        s.admin_password = ""
+        with patch("app.api.auth.UserRepository") as repo:
+            repo.return_value.get_by_email = AsyncMock(return_value=None)
+            with pytest.raises(HTTPException) as exc:
+                await auth_module.login(
+                    data=auth_module.LoginRequest(username="admin", password="anything"),
+                    db=AsyncMock(),
+                    settings=s,
+                )
+        assert exc.value.status_code == 401
+
+    async def test_password_comes_from_settings_not_source(self) -> None:
+        """Слово "admin_pass" больше не магия: работает то, что пришло из env."""
+        s = _mock_settings()
+        s.admin_password = "rotated-admin-password"
+        with patch("app.api.auth.UserRepository") as repo:
+            repo.return_value.get_by_email = AsyncMock(return_value=None)
+            token = await auth_module.login(
+                data=auth_module.LoginRequest(username="admin", password="rotated-admin-password"),
+                db=AsyncMock(),
+                settings=s,
+            )
+        assert token.access_token
+        repo.return_value.get_by_email.assert_not_awaited()

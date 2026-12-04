@@ -8,10 +8,17 @@ services:
     build: .
     ports: ["8080:8080"]
     environment:
-      ENVIRONMENT: test
-      DATABASE_URL: postgresql+asyncpg://qa:qa@postgres:5432/qualix
+      # Дефолт поднимает сервис без предугаданных учётных данных: тестовые
+      # логины включаются только явным ALLOW_TEST_USERS=1 с паролями из env.
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      SECRET_KEY: ${SECRET_KEY:-}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-qa}:${POSTGRES_PASSWORD:-qa}@postgres:5432/${POSTGRES_DB:-qualix}
       REDIS_URL: redis://redis:6379/0
       KAFKA_BOOTSTRAP: kafka:9092
+      ALLOW_TEST_USERS: ${ALLOW_TEST_USERS:-0}
+      TEST_USER_PASSWORD: ${TEST_USER_PASSWORD:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      LOAD_USER_PASSWORD: ${LOAD_USER_PASSWORD:-}
       # Нагрузочный тест меряет API, а не bcrypt: cost 12 на двух ядрах
       # раннера съедает больше CPU, чем само приложение.
       BCRYPT_ROUNDS: 4
@@ -29,10 +36,13 @@ services:
   # ── PostgreSQL Database ─────────────────────────────────────────────────────
   postgres:
     image: postgres:16-alpine
-    environment: { POSTGRES_USER: qa, POSTGRES_PASSWORD: qa, POSTGRES_DB: qualix }
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-qa}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-qa}
+      POSTGRES_DB: ${POSTGRES_DB:-qualix}
     expose: ["5432"]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U qa"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-qa}"]
       interval: 5s
       retries: 5
 

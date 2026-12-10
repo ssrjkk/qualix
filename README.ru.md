@@ -404,3 +404,5 @@ pip install -r requirements.txt
 ```bash
 python main.py
 ```
+
+**Сделано [ssrjkk](https://github.com/ssrjkk).**

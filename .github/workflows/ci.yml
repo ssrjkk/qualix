@@ -859,20 +859,6 @@ jobs:
           path: reports/benchmark.json
           retention-days: 90
 
-      # Сравниваем с baseline на main
-      - name: Store/compare benchmark
-        uses: benchmark-action/github-action-benchmark@v1
-        with:
-          name: "qualix Benchmarks"
-          tool: pytest
-          output-file-path: reports/benchmark.json
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          auto-push: false  # disabled — single branch policy (main only)
-          alert-threshold: "150%"
-          comment-on-alert: true
-          fail-on-alert: false
-        continue-on-error: true
-
   # ── 11. ALLURE REPORT ──────────────────────────────────────────────────────
   allure:
     name: "Allure Report"

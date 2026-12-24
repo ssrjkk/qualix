@@ -47,7 +47,7 @@ def _name(value: Any, description: str) -> str:
 
 
 def _ops(value: Any) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    if isinstance(value, bool) or not isinstance(value, int | float):
         return None
     try:
         number = float(value)

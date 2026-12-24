@@ -7,7 +7,7 @@ repos:
         # этого флага хук склеивал «**Статус:** Accepted» и «**Дата:** …» в ADR.
         args: [--markdown-linebreak-ext=md]
       - id: end-of-file-fixer
-        # .github/badges/coverage.svg генерирует job coverage-badge (genbadge) и
+        # .github/badges/coverage.svg генерирует job coverage-badge и
         # коммитит ботом в main без финального перевода строки — любая правка
         # файла_CI возвращает хук в красное на следующей ветке.
         exclude: ^\.github/badges/

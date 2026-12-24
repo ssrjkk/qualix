@@ -105,9 +105,6 @@ lint = [
     "bandit[toml]>=1.7",
     "pip-audit>=2.7",
 ]
-report = [
-    "genbadge[coverage]>=1.1",
-]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

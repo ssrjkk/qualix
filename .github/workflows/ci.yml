@@ -809,7 +809,7 @@ jobs:
       )
     timeout-minutes: 15
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v7
 
@@ -859,19 +859,51 @@ jobs:
           path: reports/benchmark.json
           retention-days: 90
 
-      # Сравниваем с baseline на main
+      # Cache history instead of fetching a GitHub Pages branch (main-only repo).
+      # Cache keys are immutable: each main run publishes a new history and PRs
+      # only restore it. Do not share results across runner/architecture/Python.
+      - name: Restore benchmark history
+        id: benchmark-history
+        uses: actions/cache/restore@v6
+        with:
+          path: reports/benchmark-history.json
+          key: qualix-benchmark-v1-ubuntu-24.04-${{ runner.arch }}-py${{ env.PYTHON_VERSION }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            qualix-benchmark-v1-ubuntu-24.04-${{ runner.arch }}-py${{ env.PYTHON_VERSION }}-
+
+      # The upstream action skips threshold alerts when comments and failure
+      # are disabled. Emit report-only warnings without granting write access.
+      - name: Report benchmark slowdowns
+        env:
+          BENCHMARK_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          uv run python scripts/check_benchmark_regressions.py \
+            --current reports/benchmark.json \
+            --history reports/benchmark-history.json \
+            --commit "$BENCHMARK_COMMIT"
+
       - name: Store/compare benchmark
-        uses: benchmark-action/github-action-benchmark@v1
+        uses: benchmark-action/github-action-benchmark@4322e5726e6334590d251fc4f92bec0efafc45dc # v1
         with:
           name: "qualix Benchmarks"
           tool: pytest
           output-file-path: reports/benchmark.json
+          external-data-json-path: reports/benchmark-history.json
+          # Scheduled and manual runs have no head_commit payload; the
+          # action needs the read-only token to resolve the exact run SHA.
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          auto-push: false  # disabled — single branch policy (main only)
-          alert-threshold: "150%"
-          comment-on-alert: true
+          ref: ${{ github.sha }}
+          auto-push: false
+          max-items-in-chart: 30
+          summary-always: true
           fail-on-alert: false
-        continue-on-error: true
+
+      - name: Save benchmark history (main only)
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/cache/save@v6
+        with:
+          path: reports/benchmark-history.json
+          key: ${{ steps.benchmark-history.outputs.cache-primary-key }}
 
   # ── 11. ALLURE REPORT ──────────────────────────────────────────────────────
   allure:

@@ -341,6 +341,7 @@ coverage-badge → docker → staging → load → release
 ```
 
 - Coverage enforcement: branch coverage on; CI fails the unit and API jobs below `--cov-fail-under=60` (both feed the quality gate), and the combined badge run — which executes on `main` after the gate — below `95`. Locally `pyproject.toml` and `make test-unit` use `fail_under=80`
+- Benchmarks: actual pytest benchmark failures block CI; timing regressions beyond the 150% threshold are reported in the job summary (not a hard gate). History lives in a rolling Actions cache written only on `main`; PRs may compare but do not update it. Cache misses have no comparison; each raw result is retained as an artifact for 90 days.
 - Zero-downtime deploy: k8s RollingUpdate, maxUnavailable=0
 - HPA: autoscaling by CPU/memory (min=2, max=10)
 - Dependabot: weekly updates for pip, Docker, GitHub Actions

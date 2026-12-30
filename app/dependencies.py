@@ -6,6 +6,7 @@ from collections.abc import AsyncGenerator
 from typing import Any
 
 from fastapi import Depends, Header, HTTPException
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -31,7 +32,14 @@ def get_engine(settings: Settings) -> AsyncEngine:
     global _shared_engine
     if _shared_engine is not None:
         return _shared_engine
-    connect_args = {"check_same_thread": False} if "sqlite" in settings.database_url else {}
+    # sqlite3's legacy transaction mode can release the first SAVEPOINT
+    # without an enclosing BEGIN, making the outer rollback ineffective.
+    # Python 3.12+ supports explicit PEP 249 transaction control.
+    connect_args = (
+        {"check_same_thread": False, "autocommit": False}
+        if make_url(settings.database_url).get_backend_name() == "sqlite"
+        else {}
+    )
     _shared_engine = create_async_engine(
         settings.database_url, connect_args=connect_args, echo=False
     )

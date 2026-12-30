@@ -21,11 +21,12 @@ class UserRepository:
             email=data.email,
             hashed_password=hash_password(data.password),
         )
-        self._session.add(user)
         try:
             # nested savepoint — позволяет поймать IntegrityError
             # без порчи внешней транзакции (важно для тестов с rollback)
             async with self._session.begin_nested():
+                # Adding earlier would flush pending changes before SAVEPOINT.
+                self._session.add(user)
                 await self._session.flush()
             await self._session.refresh(user)
         except IntegrityError:

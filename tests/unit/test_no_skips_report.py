@@ -59,3 +59,20 @@ def test_inconsistent_skipped_count_fails(tmp_path: Path, capsys, xml: str) -> N
     report.write_text(xml, encoding="utf-8")
     assert main([str(report)]) == 1
     assert "invalid JUnit report" in capsys.readouterr().err
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "xml",
+    [
+        '<testsuite tests="5" skipped="0"><testcase name="fixture"/></testsuite>',
+        '<testsuites tests="2"><testsuite tests="1">'
+        '<testcase name="fixture"/></testsuite></testsuites>',
+        '<testsuite tests="invalid"><testcase name="fixture"/></testsuite>',
+    ],
+)
+def test_inconsistent_test_count_fails(tmp_path: Path, capsys, xml: str) -> None:
+    report = tmp_path / "junit.xml"
+    report.write_text(xml, encoding="utf-8")
+    assert main([str(report)]) == 1
+    assert "invalid JUnit report" in capsys.readouterr().err

@@ -27,18 +27,23 @@ def skipped_cases(path: Path) -> list[tuple[str, str]]:
     for group in root.iter():
         if group.tag not in {"testsuite", "testsuites"}:
             continue
-        declared = group.get("skipped")
-        if declared is None:
-            continue
-        try:
-            count = int(declared)
-        except ValueError as exc:
-            raise ValueError("invalid skipped count") from exc
-        actual = sum(case.find("skipped") is not None for case in group.iter("testcase"))
-        if count != actual:
-            raise ValueError(
-                f"skipped count ({count}) does not match skipped test cases ({actual})"
-            )
+        group_cases = list(group.iter("testcase"))
+        counters = {
+            "tests": len(group_cases),
+            "skipped": sum(case.find("skipped") is not None for case in group_cases),
+        }
+        for key, actual in counters.items():
+            declared = group.get(key)
+            if declared is None:
+                continue
+            try:
+                count = int(declared)
+            except ValueError as exc:
+                raise ValueError(f"invalid {key} count") from exc
+            if count != actual:
+                raise ValueError(
+                    f"{key} count ({count}) does not match test case evidence ({actual})"
+                )
     out: list[tuple[str, str]] = []
     for case in cases:
         node = case.find("skipped")

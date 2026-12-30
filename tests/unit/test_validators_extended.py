@@ -5,7 +5,9 @@
 from __future__ import annotations
 
 import pytest
+from pydantic import ValidationError
 
+from app.models.user import PaymentRequest
 from app.services.validators import validate_amount
 
 
@@ -29,3 +31,11 @@ class TestValidateAmountEdgeCases:
     def test_one_cent_above_zero(self) -> None:
         """Минимальный валидный amount."""
         assert validate_amount(0.001) is True
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("amount", [True, False])
+def test_amount_helper_and_payment_request_both_reject_boolean(amount: bool) -> None:
+    with pytest.raises(ValidationError):
+        PaymentRequest(amount=amount, currency="USD", description="fixture")  # type: ignore[arg-type]
+    assert validate_amount(amount) is False

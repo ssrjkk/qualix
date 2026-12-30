@@ -116,21 +116,21 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         self._request_count += 1
         if self._request_count % self._CLEANUP_INTERVAL == 0:
             self._cleanup_stale(now)
-            if len(self._requests) > self._MAX_ENTRIES:
-                self._cleanup_stale(now)
 
         window_start = now - self.window
-        if client_ip in self._requests:
-            self._requests[client_ip] = [t for t in self._requests[client_ip] if t > window_start]
-        else:
-            self._requests[client_ip] = []
+        requests = self._requests.get(client_ip)
+        capacity_exhausted = requests is None and len(self._requests) >= self._MAX_ENTRIES
 
-        if len(self._requests[client_ip]) >= self.limit:
+        if not capacity_exhausted:
+            requests = [t for t in (requests or []) if t > window_start]
+            self._requests[client_ip] = requests
+
+        if capacity_exhausted or (requests is not None and len(requests) >= self.limit):
             logger.warning(
                 "rate_limit_exceeded",
                 client_ip=client_ip,
                 path=request.url.path,
-                requests_in_window=len(self._requests[client_ip]),
+                requests_in_window=len(requests or []),
             )
             return Response(
                 content='{"detail":"Too many requests"}',
@@ -143,9 +143,12 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 },
             )
 
-        self._requests[client_ip].append(now)
+        assert requests is not None
+        requests.append(now)
+        # Snapshot the admission decision before awaiting downstream code. Another
+        # request may prune this client while the current response is in flight.
+        remaining = max(0, self.limit - len(requests))
         response = await call_next(request)
-        remaining = max(0, self.limit - len(self._requests[client_ip]))
         response.headers["X-RateLimit-Limit"] = str(self.limit)
         response.headers["X-RateLimit-Remaining"] = str(remaining)
         response.headers["X-RateLimit-Reset"] = str(int(now + self.window))

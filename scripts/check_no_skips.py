@@ -18,8 +18,14 @@ from pathlib import Path
 
 def skipped_cases(path: Path) -> list[tuple[str, str]]:
     """Пары (имя теста, первая строка причины) для каждого <skipped> в отчёте."""
+    root = ET.parse(path).getroot()
+    if root.tag not in {"testsuite", "testsuites"}:
+        raise ValueError("not a JUnit report")
+    cases = list(root.iter("testcase"))
+    if not cases:
+        raise ValueError("JUnit report contains no test cases")
     out: list[tuple[str, str]] = []
-    for case in ET.parse(path).getroot().iter("testcase"):
+    for case in cases:
         node = case.find("skipped")
         if node is None:
             continue
@@ -38,7 +44,11 @@ def main(argv: list[str]) -> int:
         print(f"FAIL: junit file not found: {path}", file=sys.stderr)
         return 1
 
-    skipped = skipped_cases(path)
+    try:
+        skipped = skipped_cases(path)
+    except (ET.ParseError, OSError, ValueError) as error:
+        print(f"FAIL: {path.name} — invalid JUnit report: {error}", file=sys.stderr)
+        return 1
     if not skipped:
         print(f"OK: {path.name} — no skipped tests")
         return 0

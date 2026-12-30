@@ -24,6 +24,21 @@ def skipped_cases(path: Path) -> list[tuple[str, str]]:
     cases = list(root.iter("testcase"))
     if not cases:
         raise ValueError("JUnit report contains no test cases")
+    for group in root.iter():
+        if group.tag not in {"testsuite", "testsuites"}:
+            continue
+        declared = group.get("skipped")
+        if declared is None:
+            continue
+        try:
+            count = int(declared)
+        except ValueError as exc:
+            raise ValueError("invalid skipped count") from exc
+        actual = sum(case.find("skipped") is not None for case in group.iter("testcase"))
+        if count != actual:
+            raise ValueError(
+                f"skipped count ({count}) does not match skipped test cases ({actual})"
+            )
     out: list[tuple[str, str]] = []
     for case in cases:
         node = case.find("skipped")

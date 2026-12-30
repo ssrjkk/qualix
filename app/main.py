@@ -92,16 +92,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     elif settings.environment == "test":
         allowed_origins = ["http://testserver"]
 
+    # CORS and security headers wrap the limiter, so early 429 responses
+    # remain readable to the same configured browser origins.
+    rate_limit = 10000 if settings.environment == "test" else 100
+    application.add_middleware(RateLimitMiddleware, limit=rate_limit, window=60.0)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=allowed_origins,
         allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
         allow_credentials=True,
+        expose_headers=[
+            "Retry-After",
+            "X-RateLimit-Limit",
+            "X-RateLimit-Remaining",
+            "X-RateLimit-Reset",
+            "X-Request-ID",
+        ],
     )
     application.add_middleware(SecurityHeadersMiddleware)
-    rate_limit = 10000 if settings.environment == "test" else 100
-    application.add_middleware(RateLimitMiddleware, limit=rate_limit, window=60.0)
     application.add_middleware(LoggingMiddleware)
     application.add_middleware(RequestIDMiddleware)
 

@@ -166,3 +166,28 @@ class TestLifespanDBRetry:
 
         assert engine.attempts == 10
         assert isinstance(exc.value.__cause__, OSError)
+
+
+@pytest.mark.unit
+def test_rate_limited_response_keeps_browser_headers(restore_dependencies: None) -> None:
+    from starlette.testclient import TestClient
+
+    application = create_app(Settings(environment="development", secret_key=PROD_SECRET))
+    # Change only the isolated fixture's quota, with no database or live service.
+    _middleware_kwargs(application, RateLimitMiddleware)["limit"] = 1
+
+    origin = "http://localhost:3000"
+    client = TestClient(application)  # No lifespan or database startup.
+    accepted = client.get("/login", headers={"Origin": origin})
+    assert accepted.status_code == 200
+    response = client.get("/login", headers={"Origin": origin})
+    assert response.status_code == 429
+    assert response.headers.get("Access-Control-Allow-Origin") == origin
+    assert response.headers.get("X-Content-Type-Options") == "nosniff"
+    assert response.headers.get("X-Frame-Options") == "DENY"
+    exposed = response.headers.get("Access-Control-Expose-Headers", "").lower()
+    assert "retry-after" in exposed
+    assert "x-ratelimit-reset" in exposed
+    unrelated = client.get("/login", headers={"Origin": "https://example.invalid"})
+    assert unrelated.status_code == 429
+    assert "access-control-allow-origin" not in unrelated.headers

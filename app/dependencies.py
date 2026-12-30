@@ -43,7 +43,9 @@ async def get_db(
 ) -> AsyncGenerator[AsyncSession, None]:
     global _session_factory
     engine = get_engine(settings)
-    if _session_factory is None:
+    # The app factory may replace the cached engine between instances.
+    # Do not reuse a session factory bound to the previous database.
+    if _session_factory is None or _session_factory.kw.get("bind") is not engine:
         _session_factory = async_sessionmaker(engine, expire_on_commit=False, autoflush=False)
     async with _session_factory() as session:
         yield session

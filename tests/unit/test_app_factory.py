@@ -191,3 +191,28 @@ def test_rate_limited_response_keeps_browser_headers(restore_dependencies: None)
     unrelated = client.get("/login", headers={"Origin": "https://example.invalid"})
     assert unrelated.status_code == 429
     assert "access-control-allow-origin" not in unrelated.headers
+
+
+@pytest.mark.unit
+async def test_database_sessions_follow_recreated_app_engine(restore_dependencies: None) -> None:
+    import app.dependencies as deps
+
+    settings = Settings(
+        database_url="sqlite+aiosqlite:///:memory:", environment="test", secret_key=PROD_SECRET
+    )
+    create_app(settings)
+    deps._session_factory = None
+    first_engine = deps.get_engine(settings)
+    second_engine = None
+    try:
+        async with asynccontextmanager(deps.get_db)(settings) as first_session:
+            assert first_session.bind is first_engine
+        create_app(settings)
+        second_engine = deps.get_engine(settings)
+        assert second_engine is not first_engine
+        async with asynccontextmanager(deps.get_db)(settings) as second_session:
+            assert second_session.bind is second_engine
+    finally:
+        await first_engine.dispose()
+        if second_engine is not None:
+            await second_engine.dispose()

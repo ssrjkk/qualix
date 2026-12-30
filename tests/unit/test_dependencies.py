@@ -1,78 +1,40 @@
-"""
-Unit тесты dependencies.py — покрываем get_settings без _test_settings.
-"""
+"""Unit tests for application-scoped settings and database engines."""
 
 from __future__ import annotations
 
 import pytest
+from fastapi import Request
+
+from app.config import Settings
+from app.dependencies import get_engine, get_settings
+from app.main import create_app
 
 
 @pytest.mark.unit
 class TestGetSettings:
-    def test_get_settings_without_override_returns_defaults(self) -> None:
-        """Без подменённых настроек берутся реальные Settings из окружения."""
-        import app.dependencies as deps
+    def test_get_settings_returns_app_settings(self) -> None:
+        application = create_app(Settings())
+        request = Request({"type": "http", "app": application})
+        assert get_settings(request) is application.state.settings
 
-        original = deps._test_settings
+    def test_get_settings_with_custom_values(self) -> None:
+        custom = Settings(secret_key="custom-secret-for-test-32!")
+        application = create_app(custom)
+        request = Request({"type": "http", "app": application})
+        assert get_settings(request) is custom
+
+    async def test_get_engine_creates_app_engine(self) -> None:
+        application = create_app(Settings(database_url="sqlite+aiosqlite:///:memory:"))
+        engine = get_engine(application)
         try:
-            deps._test_settings = None
-            settings = deps.get_settings()
-            # должен вернуть Settings с дефолтными значениями
-            assert settings is not None
-            assert hasattr(settings, "database_url")
-            assert hasattr(settings, "secret_key")
+            assert engine is application.state.db_engine
         finally:
-            deps._test_settings = original  # восстанавливаем
+            await engine.dispose()
 
-    def test_get_settings_with_override_returns_override(self) -> None:
-        """Подменённые настройки возвращаются как есть."""
-        import app.dependencies as deps
-        from app.config import Settings
-
-        original = deps._test_settings
+    async def test_get_engine_returns_same_app_instance(self) -> None:
+        application = create_app(Settings(database_url="sqlite+aiosqlite:///:memory:"))
+        engine = get_engine(application)
         try:
-            custom = Settings(secret_key="custom-secret-for-test-32!")
-            deps._test_settings = custom
-            result = deps.get_settings()
-            assert result is custom
+            assert get_engine(application) is engine
         finally:
-            deps._test_settings = original
-
-    def test_get_engine_creates_engine(self) -> None:
-        """get_engine возвращает AsyncEngine."""
-        import app.dependencies as deps
-        from app.config import Settings
-
-        original_engine = deps._shared_engine
-        try:
-            deps._shared_engine = None
-            settings = Settings(database_url="sqlite+aiosqlite:///./tmp_engine_test.db")
-            engine = deps.get_engine(settings)
-            assert engine is not None
-            assert deps._shared_engine is engine  # singleton установлен
-        finally:
-            deps._shared_engine = original_engine
-            import os
-
-            if os.path.exists("./tmp_engine_test.db"):
-                os.remove("./tmp_engine_test.db")
-
-    def test_get_engine_returns_same_instance(self) -> None:
-        """get_engine singleton — повторный вызов возвращает тот же engine."""
-        import app.dependencies as deps
-        from app.config import Settings
-
-        original_engine = deps._shared_engine
-        try:
-            deps._shared_engine = None
-            settings = Settings(database_url="sqlite+aiosqlite:///./tmp_engine_test2.db")
-            e1 = deps.get_engine(settings)
-            e2 = deps.get_engine(settings)
-            assert e1 is e2
-        finally:
-            deps._shared_engine = original_engine
-            import os
-
-            for f in ["./tmp_engine_test2.db"]:
-                if os.path.exists(f):
-                    os.remove(f)
+            await engine.dispose()

@@ -179,11 +179,12 @@ async def test_outer_rollback_reverts_first_successful_insert(monkeypatch) -> No
 
     from app import dependencies
     from app.config import Settings
+    from app.main import create_app
     from app.models.db import Base
 
     monkeypatch.setattr("app.repositories.user_repo.hash_password", lambda value: "fixture")
-    monkeypatch.setattr(dependencies, "_shared_engine", None)
-    engine = dependencies.get_engine(Settings(database_url="sqlite+aiosqlite:///:memory:"))
+    application = create_app(Settings(database_url="sqlite+aiosqlite:///:memory:"))
+    engine = dependencies.get_engine(application)
     try:
         async with engine.begin() as connection:
             await connection.run_sync(Base.metadata.create_all)

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import tomllib
-from collections.abc import Iterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -17,18 +16,6 @@ from app.main import create_app
 from app.middleware import RateLimitMiddleware
 
 PROD_SECRET = "unit-test-secret-key-32chars!!"
-
-
-@pytest.fixture
-def restore_dependencies() -> Iterator[None]:
-    """create_app() подменяет глобалы app.dependencies — снимаем и возвращаем снимок."""
-    import app.dependencies as deps
-
-    snapshot = (deps._test_settings, deps._shared_engine, deps._session_factory)
-    try:
-        yield
-    finally:
-        deps._test_settings, deps._shared_engine, deps._session_factory = snapshot
 
 
 def _middleware_kwargs(application: FastAPI, cls: type) -> dict:
@@ -50,16 +37,14 @@ class TestCORSPolicy:
         ],
     )
     def test_allow_origins_by_environment(
-        self, restore_dependencies: None, environment: str, expected_origins: list[str]
+        self, environment: str, expected_origins: list[str]
     ) -> None:
         application = create_app(Settings(environment=environment, secret_key=PROD_SECRET))
         kwargs = _middleware_kwargs(application, CORSMiddleware)
         assert kwargs["allow_origins"] == expected_origins
 
     @pytest.mark.parametrize("environment", ["production", "staging"])
-    def test_public_environments_never_wildcard(
-        self, restore_dependencies: None, environment: str
-    ) -> None:
+    def test_public_environments_never_wildcard(self, environment: str) -> None:
         application = create_app(Settings(environment=environment, secret_key=PROD_SECRET))
         kwargs = _middleware_kwargs(application, CORSMiddleware)
         assert "*" not in kwargs["allow_origins"]
@@ -72,9 +57,7 @@ class TestRateLimitByEnvironment:
         ("environment", "expected_limit"),
         [("test", 10000), ("development", 100), ("production", 100)],
     )
-    def test_limit_by_environment(
-        self, restore_dependencies: None, environment: str, expected_limit: int
-    ) -> None:
+    def test_limit_by_environment(self, environment: str, expected_limit: int) -> None:
         application = create_app(Settings(environment=environment, secret_key=PROD_SECRET))
         kwargs = _middleware_kwargs(application, RateLimitMiddleware)
         assert kwargs["limit"] == expected_limit
@@ -83,7 +66,7 @@ class TestRateLimitByEnvironment:
 
 @pytest.mark.unit
 class TestAppMetadata:
-    def test_title_and_version(self, restore_dependencies: None) -> None:
+    def test_title_and_version(self) -> None:
         application = create_app(Settings(environment="test", secret_key=PROD_SECRET))
         assert application.title == "qualix"
         assert application.version == __version__
@@ -107,6 +90,10 @@ class _FlakyEngine:
         self._fail_times = fail_times
         self.attempts = 0
         self.opened = 0
+        self.disposals = 0
+
+    async def dispose(self) -> None:
+        self.disposals += 1
 
     @asynccontextmanager
     async def begin(self):
@@ -145,7 +132,7 @@ class TestLifespanDBRetry:
 
         # 2 отказа → 2 паузы по экспоненте, третья попытка успешна
         assert waits == [2, 4]
-        assert (engine.attempts, engine.opened) == (3, 1)
+        assert (engine.attempts, engine.opened, engine.disposals) == (3, 1, 1)
 
     async def test_startup_fails_after_max_retries(self, monkeypatch: pytest.MonkeyPatch) -> None:
         import asyncio
@@ -165,11 +152,12 @@ class TestLifespanDBRetry:
                 pass
 
         assert engine.attempts == 10
+        assert engine.disposals == 1
         assert isinstance(exc.value.__cause__, OSError)
 
 
 @pytest.mark.unit
-def test_rate_limited_response_keeps_browser_headers(restore_dependencies: None) -> None:
+def test_rate_limited_response_keeps_browser_headers() -> None:
     from starlette.testclient import TestClient
 
     application = create_app(Settings(environment="development", secret_key=PROD_SECRET))
@@ -194,25 +182,54 @@ def test_rate_limited_response_keeps_browser_headers(restore_dependencies: None)
 
 
 @pytest.mark.unit
-async def test_database_sessions_follow_recreated_app_engine(restore_dependencies: None) -> None:
+async def test_database_sessions_follow_their_own_apps() -> None:
+    from fastapi import Request
+    from sqlalchemy import text
+
     import app.dependencies as deps
 
     settings = Settings(
         database_url="sqlite+aiosqlite:///:memory:", environment="test", secret_key=PROD_SECRET
     )
-    create_app(settings)
-    deps._session_factory = None
-    first_engine = deps.get_engine(settings)
-    second_engine = None
+    first = create_app(settings)
+    second = create_app(settings)
+    first_engine = deps.get_engine(first)
+    second_engine = deps.get_engine(second)
+    assert first_engine is not second_engine
+    first_request = Request({"type": "http", "app": first})
+    second_request = Request({"type": "http", "app": second})
     try:
-        async with asynccontextmanager(deps.get_db)(settings) as first_session:
-            assert first_session.bind is first_engine
-        create_app(settings)
-        second_engine = deps.get_engine(settings)
-        assert second_engine is not first_engine
-        async with asynccontextmanager(deps.get_db)(settings) as second_session:
-            assert second_session.bind is second_engine
+        async with (
+            asynccontextmanager(deps.get_db)(first_request) as a,
+            asynccontextmanager(deps.get_db)(second_request) as b,
+        ):
+            assert a.bind is first_engine
+            assert b.bind is second_engine
+            # Independent local in-memory databases, no external service.
+            await a.execute(text("CREATE TABLE fixture (value INTEGER)"))
+            await a.execute(text("INSERT INTO fixture VALUES (1)"))
+            await a.commit()
+            assert (await a.execute(text("SELECT value FROM fixture"))).scalar_one() == 1
+            assert (
+                await b.execute(text("SELECT count(*) FROM sqlite_master WHERE name = 'fixture'"))
+            ).scalar_one() == 0
+        async with asynccontextmanager(deps.get_db)(first_request) as a:
+            assert a.bind is first_engine
     finally:
         await first_engine.dispose()
-        if second_engine is not None:
-            await second_engine.dispose()
+        await second_engine.dispose()
+
+
+@pytest.mark.unit
+async def test_two_apps_retain_independent_settings() -> None:
+    from httpx import ASGITransport, AsyncClient
+
+    first = create_app(Settings(environment="test", secret_key=PROD_SECRET))
+    second = create_app(Settings(environment="development", secret_key=PROD_SECRET))
+    async with (
+        AsyncClient(transport=ASGITransport(app=first), base_url="http://fixture.invalid") as a,
+        AsyncClient(transport=ASGITransport(app=second), base_url="http://fixture.invalid") as b,
+    ):
+        # ASGI-only liveness route; no socket, auth or database startup.
+        assert (await a.get("/health")).json()["environment"] == "test"
+        assert (await b.get("/health")).json()["environment"] == "development"

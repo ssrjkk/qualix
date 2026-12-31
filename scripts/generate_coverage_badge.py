@@ -3,6 +3,8 @@
 import argparse
 import json
 from pathlib import Path
+from shutil import copymode
+from tempfile import TemporaryDirectory
 
 
 def coverage_percent(data: object) -> float:
@@ -67,7 +69,15 @@ def main() -> None:
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     percent = coverage_percent(json.loads(args.report.read_text(encoding="utf-8")))
-    args.output.write_text(badge_svg(percent), encoding="utf-8")
+    destination = args.output.resolve()
+    # Keep the previous valid badge until the replacement SVG has been
+    # fully written; a failed generation must not publish a truncated file.
+    with TemporaryDirectory(dir=destination.parent) as staging:
+        staged = Path(staging) / "coverage.svg"
+        staged.write_text(badge_svg(percent), encoding="utf-8")
+        if destination.exists():
+            copymode(destination, staged)
+        staged.replace(destination)
 
 
 if __name__ == "__main__":

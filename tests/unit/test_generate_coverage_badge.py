@@ -2,6 +2,7 @@
 
 import json
 import sys
+from pathlib import Path
 from xml.etree import ElementTree
 
 import pytest
@@ -70,3 +71,42 @@ def test_cli_uses_report_and_does_not_overwrite_on_bad_input(tmp_path, monkeypat
     with pytest.raises(ValueError, match="coverage report"):
         main()
     assert badge.read_text() == svg
+
+
+@pytest.mark.parametrize("existing", [True, False])
+@pytest.mark.parametrize("failure", ["write", "replace"])
+def test_saving_badge_never_publishes_partial_svg(tmp_path, monkeypatch, existing, failure):
+    report = tmp_path / "coverage.json"
+    badge = tmp_path / "coverage.svg"
+    report.write_text(
+        json.dumps({"totals": {"covered_lines": 3, "num_statements": 4}}), encoding="utf-8"
+    )
+    original = badge_svg(50).encode("utf-8")
+    if existing:
+        badge.write_bytes(original)
+    expected_paths = set(tmp_path.iterdir())
+    monkeypatch.setattr(sys, "argv", ["generate_coverage_badge.py", str(report), str(badge)])
+    write_text = Path.write_text
+
+    def fail_write(path, _data, **kwargs):
+        write_text(path, "<svg", **kwargs)
+        raise OSError("simulated incomplete write")
+
+    def fail_replace(_path, _destination):
+        raise OSError("simulated failed replacement")
+
+    with monkeypatch.context() as patch:
+        if failure == "write":
+            patch.setattr(Path, "write_text", fail_write)
+        else:
+            patch.setattr(Path, "replace", fail_replace)
+        with pytest.raises(OSError, match="simulated"):
+            main()
+    assert set(tmp_path.iterdir()) == expected_paths
+    if existing:
+        assert badge.read_bytes() == original
+
+    main()
+    assert "75.00%" in badge.read_text(encoding="utf-8")
+    assert ElementTree.parse(badge).getroot().tag == "{http://www.w3.org/2000/svg}svg"
+    assert set(tmp_path.iterdir()) == {report, badge}

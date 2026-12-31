@@ -170,12 +170,12 @@ async def admin_headers(client: AsyncClient) -> dict[str, str]:
 
 
 @pytest_asyncio.fixture(scope="session")
-async def db_engine(test_settings: Settings) -> AsyncGenerator[AsyncEngine, None]:
+async def db_engine(app: Any) -> AsyncGenerator[AsyncEngine, None]:
     # engine уже создан create_app, берём его
     from app.dependencies import get_engine
 
     # убедимся что приложение инициализировано
-    engine = get_engine(test_settings)
+    engine = get_engine(app)
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     yield engine

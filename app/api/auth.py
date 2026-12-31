@@ -46,17 +46,25 @@ def _verify_token(token: str, secret: str) -> str | None:
             return None
         payload, sig = parts
         expected = hmac.new(secret.encode(), payload.encode(), "sha256").hexdigest()
-        if not hmac.compare_digest(sig, expected):
+        if not hmac.compare_digest(sig.encode("ascii"), expected.encode("ascii")):
             return None
         username, expires_str = payload.split(":", 1)
         if not _USERNAME_RE.match(username):
             return None
         expires = datetime.fromisoformat(expires_str)
-        if datetime.now(UTC) > expires:
+        if expires.tzinfo is None or datetime.now(UTC) >= expires:
             return None
         return username
     except (ValueError, IndexError):
         return None
+
+
+def _matches_password(expected: str, supplied: str) -> bool:
+    """Compare Unicode passwords as bytes without exposing a malformed input error."""
+    try:
+        return hmac.compare_digest(expected.encode("utf-8"), supplied.encode("utf-8"))
+    except UnicodeError:
+        return False
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -72,7 +80,7 @@ async def login(
             "load_user": settings.load_user_password,
         }
         expected_pw = test_users.get(data.username)
-        if expected_pw and hmac.compare_digest(expected_pw, data.password):
+        if expected_pw and _matches_password(expected_pw, data.password):
             token = _create_token(
                 data.username, settings.secret_key, settings.access_token_expire_minutes
             )

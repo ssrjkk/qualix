@@ -35,7 +35,7 @@ def validate_phone(phone: str) -> bool:
 
 
 def validate_amount(amount: float) -> bool:
-    if amount is None:
+    if amount is None or isinstance(amount, bool):
         return False
     return 0.0 < amount <= MAX_AMOUNT
 

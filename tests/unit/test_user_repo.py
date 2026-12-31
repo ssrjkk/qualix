@@ -137,3 +137,67 @@ class TestUserRepositoryDelete:
         result = await UserRepository(session).delete(999)
         assert result is False
         session.delete.assert_not_awaited()
+
+
+@pytest.mark.unit
+async def test_duplicate_create_preserves_outer_transaction(monkeypatch) -> None:
+    from sqlalchemy.exc import IntegrityError
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from app.models.db import Base
+
+    # Only an isolated in-memory database; avoid expensive password hashing.
+    monkeypatch.setattr("app.repositories.user_repo.hash_password", lambda value: "fixture")
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with async_sessionmaker(engine, expire_on_commit=False)() as session:
+            async with session.begin():
+                repo = UserRepository(session)
+                existing = UserCreate(
+                    username="fixture1", email="fixture1@example.com", password="NewPass1!"
+                )
+                await repo.create(existing)
+                with pytest.raises(IntegrityError):
+                    await repo.create(existing)
+                assert await repo.count() == 1
+                await repo.create(
+                    UserCreate(
+                        username="fixture2", email="fixture2@example.com", password="NewPass1!"
+                    )
+                )
+                assert await repo.count() == 2
+            assert await repo.count() == 2
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.unit
+async def test_outer_rollback_reverts_first_successful_insert(monkeypatch) -> None:
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    from app import dependencies
+    from app.config import Settings
+    from app.main import create_app
+    from app.models.db import Base
+
+    monkeypatch.setattr("app.repositories.user_repo.hash_password", lambda value: "fixture")
+    application = create_app(Settings(database_url="sqlite+aiosqlite:///:memory:"))
+    engine = dependencies.get_engine(application)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with async_sessionmaker(engine, expire_on_commit=False)() as session:
+            repo = UserRepository(session)
+            async with session.begin() as transaction:
+                await repo.create(
+                    UserCreate(
+                        username="fixture3", email="fixture3@example.com", password="NewPass1!"
+                    )
+                )
+                assert await repo.count() == 1
+                await transaction.rollback()
+            assert await repo.count() == 0
+    finally:
+        await engine.dispose()

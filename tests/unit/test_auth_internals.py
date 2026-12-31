@@ -95,3 +95,13 @@ class TestVerifyToken:
     def test_signature_mismatch_on_multi_colon_payload(self) -> None:
         """rsplit(':', 1) режет по последнему разделителю — подпись не сходится."""
         assert _verify_token(f"sergey:extra:{'ab' * 32}", SECRET) is None
+
+
+@pytest.mark.unit
+def test_non_ascii_token_signature_returns_none() -> None:
+    assert _verify_token("alice:2099-01-01T00:00:00+00:00:\u00e9", SECRET) is None
+
+
+@pytest.mark.unit
+def test_signed_naive_expiry_returns_none() -> None:
+    assert _verify_token(_signed("alice:2099-01-01T00:00:00"), SECRET) is None

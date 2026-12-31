@@ -244,38 +244,40 @@ class TestRateLimitMemoryGuard:
         assert list(mw._requests) == ["127.0.0.1"]
         assert call_next.await_count == 1
 
-    async def test_dispatch_runs_second_cleanup_when_over_capacity(
+    async def test_new_client_is_rejected_at_capacity(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         from unittest.mock import AsyncMock
 
         from app.middleware import RateLimitMiddleware
 
-        now = 1000.0
-        monkeypatch.setattr("app.middleware.time.monotonic", lambda: now)
-
-        mw = RateLimitMiddleware(app=MagicMock(), limit=100, window=60.0)
-        mw._requests = {
-            f"10.0.{i // 256}.{i % 256}": [now] for i in range(RateLimitMiddleware._MAX_ENTRIES + 1)
-        }
-        mw._request_count = RateLimitMiddleware._CLEANUP_INTERVAL - 1
-
-        cleanups: list[float] = []
-        prune_stale = mw._cleanup_stale
-
-        def counting_prune(ts: float) -> None:
-            cleanups.append(ts)
-            prune_stale(ts)
-
-        mw._cleanup_stale = counting_prune
-
+        monkeypatch.setattr("app.middleware.time.monotonic", lambda: 1000.0)
+        monkeypatch.setattr(RateLimitMiddleware, "_MAX_ENTRIES", 2)
+        mw = RateLimitMiddleware(app=MagicMock(), limit=3, window=60.0)
+        mw._requests = {"first": [1000.0], "second": [1000.0]}
         call_next = AsyncMock(return_value=_make_response(200))
-        await mw.dispatch(_make_request(path="/api/v1/users"), call_next)
 
-        # записи свежие, поэтому второй проход ничего не удаляет
-        assert len(cleanups) == 2
-        assert len(mw._requests) == RateLimitMiddleware._MAX_ENTRIES + 2
-        assert call_next.await_count == 1
+        blocked = await mw.dispatch(_make_request(client_ip="third"), call_next)
+        assert blocked.status_code == 429
+        assert len(mw._requests) == 2
+        call_next.assert_not_awaited()
+
+        allowed = await mw.dispatch(_make_request(client_ip="first"), call_next)
+        assert allowed.status_code == 200
+        assert len(mw._requests) == 2
+
+    async def test_in_flight_response_survives_cleanup(self) -> None:
+        from app.middleware import RateLimitMiddleware
+
+        mw = RateLimitMiddleware(app=MagicMock(), limit=3, window=60)
+
+        async def call_next(request):
+            mw._cleanup_stale(float("inf"))
+            return _make_response(200)
+
+        response = await mw.dispatch(_make_request(), call_next)
+        assert response.status_code == 200
+        assert response.headers["X-RateLimit-Remaining"] == "2"
 
 
 @pytest.mark.unit

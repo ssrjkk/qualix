@@ -19,7 +19,9 @@ class UserCreate(BaseModel):
 
     @field_validator("username", mode="before")
     @classmethod
-    def strip_username(cls, v: str) -> str:
+    def strip_username(cls, v: object) -> str:
+        if not isinstance(v, str):
+            raise ValueError("username must be a string")
         return v.strip()
 
     @field_validator("username")
@@ -33,7 +35,9 @@ class UserCreate(BaseModel):
 
     @field_validator("email", mode="before")
     @classmethod
-    def normalize_email(cls, v: str) -> str:
+    def normalize_email(cls, v: object) -> str:
+        if not isinstance(v, str):
+            raise ValueError("email must be a string")
         return v.lower().strip()
 
     @field_validator("password")

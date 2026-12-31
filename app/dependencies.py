@@ -5,7 +5,8 @@ from __future__ import annotations
 from collections.abc import AsyncGenerator
 from typing import Any
 
-from fastapi import Depends, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -15,37 +16,41 @@ from sqlalchemy.ext.asyncio import (
 
 from app.config import Settings
 
-# Переопределяется через create_app для тестов
-_test_settings: Settings | None = None
-_shared_engine: AsyncEngine | None = None
-_session_factory: async_sessionmaker[AsyncSession] | None = None
+
+# Each application owns its configuration, engine and session factory.
+def get_settings(request: Request) -> Settings:
+    settings: Settings = request.app.state.settings
+    return settings
 
 
-def get_settings() -> Settings:
-    if _test_settings is not None:
-        return _test_settings
-    return Settings()
-
-
-def get_engine(settings: Settings) -> AsyncEngine:
-    global _shared_engine
-    if _shared_engine is not None:
-        return _shared_engine
-    connect_args = {"check_same_thread": False} if "sqlite" in settings.database_url else {}
-    _shared_engine = create_async_engine(
-        settings.database_url, connect_args=connect_args, echo=False
+def get_engine(application: FastAPI) -> AsyncEngine:
+    engine: AsyncEngine | None = getattr(application.state, "db_engine", None)
+    if engine is not None:
+        return engine
+    settings: Settings = application.state.settings
+    # sqlite3's legacy transaction mode can release the first SAVEPOINT
+    # without an enclosing BEGIN, making the outer rollback ineffective.
+    # Python 3.12+ supports explicit PEP 249 transaction control.
+    connect_args = (
+        {"check_same_thread": False, "autocommit": False}
+        if make_url(settings.database_url).get_backend_name() == "sqlite"
+        else {}
     )
-    return _shared_engine
+    engine = create_async_engine(settings.database_url, connect_args=connect_args, echo=False)
+    application.state.db_engine = engine
+    return engine
 
 
-async def get_db(
-    settings: Settings = Depends(get_settings),
-) -> AsyncGenerator[AsyncSession, None]:
-    global _session_factory
-    engine = get_engine(settings)
-    if _session_factory is None:
-        _session_factory = async_sessionmaker(engine, expire_on_commit=False, autoflush=False)
-    async with _session_factory() as session:
+async def get_db(request: Request) -> AsyncGenerator[AsyncSession, None]:
+    application = request.app
+    engine = get_engine(application)
+    factory: async_sessionmaker[AsyncSession] | None = getattr(
+        application.state, "db_session_factory", None
+    )
+    if factory is None or factory.kw.get("bind") is not engine:
+        factory = async_sessionmaker(engine, expire_on_commit=False, autoflush=False)
+        application.state.db_session_factory = factory
+    async with factory() as session:
         yield session
 
 

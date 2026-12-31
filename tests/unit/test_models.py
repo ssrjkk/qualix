@@ -74,6 +74,21 @@ class TestUserCreate:
         assert u.username == username
 
 
+@pytest.mark.unit
+@pytest.mark.parametrize("field", ["username", "email"])
+@pytest.mark.parametrize("malformed", [None, 42, True, ["fixture"], {"x": "fixture"}])
+def test_new_user_malformed_form_field_is_validation_error(field: str, malformed: object) -> None:
+    data: dict[str, object] = {
+        "username": "valid_user",
+        "email": "fixture@example.test",
+        "password": "ValidPass1!",
+    }
+    data[field] = malformed
+    with pytest.raises(ValidationError) as exc:
+        UserCreate.model_validate(data)
+    assert exc.value.errors()[0]["loc"] == (field,)
+
+
 class TestPaymentRequest:
     @pytest.mark.unit
     @pytest.mark.parametrize("currency", ["USD", "EUR", "RUB", "USDT", "GBP", "JPY"])

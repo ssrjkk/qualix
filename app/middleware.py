@@ -7,6 +7,7 @@ Middleware стек:
 
 from __future__ import annotations
 
+import math
 import re
 import time
 import uuid
@@ -32,7 +33,7 @@ class RequestIDMiddleware(BaseHTTPMiddleware):
         self, request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
         client_id = request.headers.get("X-Request-ID", "")
-        request_id = client_id if _REQUEST_ID_RE.match(client_id) else str(uuid.uuid4())
+        request_id = client_id if _REQUEST_ID_RE.fullmatch(client_id) else str(uuid.uuid4())
 
         structlog.contextvars.clear_contextvars()
         structlog.contextvars.bind_contextvars(request_id=request_id)
@@ -112,41 +113,47 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
         client_ip = request.client.host if request.client else "unknown"
         now = time.monotonic()
+        wall_now = time.time()
 
         self._request_count += 1
         if self._request_count % self._CLEANUP_INTERVAL == 0:
             self._cleanup_stale(now)
-            if len(self._requests) > self._MAX_ENTRIES:
-                self._cleanup_stale(now)
 
         window_start = now - self.window
-        if client_ip in self._requests:
-            self._requests[client_ip] = [t for t in self._requests[client_ip] if t > window_start]
-        else:
-            self._requests[client_ip] = []
+        requests = self._requests.get(client_ip)
+        capacity_exhausted = requests is None and len(self._requests) >= self._MAX_ENTRIES
 
-        if len(self._requests[client_ip]) >= self.limit:
+        if not capacity_exhausted:
+            requests = [t for t in (requests or []) if t > window_start]
+            self._requests[client_ip] = requests
+
+        if capacity_exhausted or (requests is not None and len(requests) >= self.limit):
+            wait = max(0.0, requests[0] + self.window - now) if requests else self.window
             logger.warning(
                 "rate_limit_exceeded",
                 client_ip=client_ip,
                 path=request.url.path,
-                requests_in_window=len(self._requests[client_ip]),
+                requests_in_window=len(requests or []),
             )
             return Response(
                 content='{"detail":"Too many requests"}',
                 status_code=429,
                 headers={
                     "Content-Type": "application/json",
-                    "Retry-After": str(int(self.window)),
+                    "Retry-After": str(max(1, math.ceil(wait))),
                     "X-RateLimit-Limit": str(self.limit),
-                    "X-RateLimit-Reset": str(int(now + self.window)),
+                    "X-RateLimit-Reset": str(math.ceil(wall_now + wait)),
                 },
             )
 
-        self._requests[client_ip].append(now)
+        assert requests is not None
+        requests.append(now)
+        # Snapshot the admission decision before awaiting downstream code. Another
+        # request may prune this client while the current response is in flight.
+        remaining = max(0, self.limit - len(requests))
+        reset_at = math.ceil(wall_now + max(0.0, requests[0] + self.window - now))
         response = await call_next(request)
-        remaining = max(0, self.limit - len(self._requests[client_ip]))
         response.headers["X-RateLimit-Limit"] = str(self.limit)
         response.headers["X-RateLimit-Remaining"] = str(remaining)
-        response.headers["X-RateLimit-Reset"] = str(int(now + self.window))
+        response.headers["X-RateLimit-Reset"] = str(reset_at)
         return response

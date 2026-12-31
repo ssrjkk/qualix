@@ -201,3 +201,27 @@ class TestAllowTestUsersGate:
             )
         assert token.access_token
         repo.return_value.get_by_email.assert_not_awaited()
+
+
+@pytest.mark.unit
+class TestUnicodeCredentials:
+    async def test_valid_unicode_test_password(self) -> None:
+        settings = _mock_settings()
+        settings.test_user_password = "\u00e9-secret"
+        result = await auth_module.login(
+            data=auth_module.LoginRequest(username="test_user", password="\u00e9-secret"),
+            db=AsyncMock(),
+            settings=settings,
+        )
+        assert result.access_token
+
+    async def test_wrong_unicode_test_password_returns_401(self) -> None:
+        with patch("app.api.auth.UserRepository") as repo:
+            repo.return_value.get_by_email = AsyncMock(return_value=None)
+            with pytest.raises(HTTPException) as exc:
+                await auth_module.login(
+                    data=auth_module.LoginRequest(username="test_user", password="\u00e9-wrong"),
+                    db=AsyncMock(),
+                    settings=_mock_settings(),
+                )
+        assert exc.value.status_code == 401

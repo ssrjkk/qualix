@@ -25,48 +25,48 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     from app.dependencies import get_engine
 
-    engine = get_engine(settings)
+    engine = get_engine(app)
 
-    max_retries = 10
-    attempt = 0
-    while True:
-        attempt += 1
-        try:
-            async with engine.begin() as conn:
-                await conn.run_sync(Base.metadata.create_all)
-            logger.info("db_ready")
-            break
-        except Exception as e:
-            if attempt >= max_retries:
-                logger.error(
-                    "db_unavailable_startup",
+    try:
+        max_retries = 10
+        attempt = 0
+        while True:
+            attempt += 1
+            try:
+                async with engine.begin() as conn:
+                    await conn.run_sync(Base.metadata.create_all)
+                logger.info("db_ready")
+                break
+            except Exception as e:
+                if attempt >= max_retries:
+                    logger.error(
+                        "db_unavailable_startup",
+                        max_retries=max_retries,
+                        error=str(e),
+                    )
+                    raise RuntimeError("Database unavailable after retries") from e
+                wait = 2**attempt
+                logger.warning(
+                    "db_connection_retry",
+                    attempt=attempt,
                     max_retries=max_retries,
+                    wait_s=wait,
                     error=str(e),
                 )
-                raise RuntimeError("Database unavailable after retries") from e
-            wait = 2**attempt
-            logger.warning(
-                "db_connection_retry",
-                attempt=attempt,
-                max_retries=max_retries,
-                wait_s=wait,
-                error=str(e),
-            )
-            await asyncio.sleep(wait)
+                await asyncio.sleep(wait)
 
-    logger.info("app_started")
-    yield
-    logger.info("app_stopping")
+        logger.info("app_started")
+        yield
+        logger.info("app_stopping")
+    finally:
+        await engine.dispose()
+        app.state.db_engine = None
+        app.state.db_session_factory = None
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     if settings is None:
         settings = Settings()
-
-    import app.dependencies as deps
-
-    deps._test_settings = settings
-    deps._shared_engine = None
 
     application = FastAPI(
         title="qualix",
@@ -92,16 +92,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     elif settings.environment == "test":
         allowed_origins = ["http://testserver"]
 
+    # CORS and security headers wrap the limiter, so early 429 responses
+    # remain readable to the same configured browser origins.
+    rate_limit = 10000 if settings.environment == "test" else 100
+    application.add_middleware(RateLimitMiddleware, limit=rate_limit, window=60.0)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=allowed_origins,
         allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
         allow_credentials=True,
+        expose_headers=[
+            "Retry-After",
+            "X-RateLimit-Limit",
+            "X-RateLimit-Remaining",
+            "X-RateLimit-Reset",
+            "X-Request-ID",
+        ],
     )
     application.add_middleware(SecurityHeadersMiddleware)
-    rate_limit = 10000 if settings.environment == "test" else 100
-    application.add_middleware(RateLimitMiddleware, limit=rate_limit, window=60.0)
     application.add_middleware(LoggingMiddleware)
     application.add_middleware(RequestIDMiddleware)
 

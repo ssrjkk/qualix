@@ -44,16 +44,17 @@ def replace_in_file(text: str, old: str, new: str) -> str:
     return text.replace(old, new, 1)
 
 
-def run_tests(test_args: list[str]) -> tuple[bool, str, float]:
+def run_tests(test_args: list[str]) -> tuple[int, str, float]:
     cmd = [sys.executable, "-m", "pytest", *BASE_TEST_ARGS.split(), *test_args]
     start = time.perf_counter()
     result = subprocess.run(cmd, capture_output=True, text=True, cwd=str(REPO))
     elapsed = time.perf_counter() - start
-    return result.returncode == 0, result.stdout + result.stderr, elapsed
+    return result.returncode, result.stdout + result.stderr, elapsed
 
 
-def test_module(module_path: Path, test_args: list[str]) -> list[dict]:
-    original = module_path.read_text(encoding="utf-8")
+def test_module(module_path: Path, test_args: list[str]) -> list[dict[str, str]]:
+    original_bytes = module_path.read_bytes()
+    original = original_bytes.decode("utf-8")
 
     # [(name, search, replace), ...]
     mutations: list[tuple[str, str, str]] = []
@@ -125,10 +126,9 @@ def test_module(module_path: Path, test_args: list[str]) -> list[dict]:
 
     # Pre-check
     print("\n  Pre-check: original tests...", end=" ", flush=True)
-    ok, out, _ = run_tests(test_args)
-    if not ok:
-        print(f"FAILED: {out[:300]}")
-        return []
+    exit_code, out, _ = run_tests(test_args)
+    if exit_code != 0:
+        raise RuntimeError(f"original tests failed (exit {exit_code}): {out[:300]}")
     print("OK")
 
     results = []
@@ -136,12 +136,17 @@ def test_module(module_path: Path, test_args: list[str]) -> list[dict]:
         mutated = replace_in_file(original, old, new)
         if mutated == original:
             continue
-        module_path.write_text(mutated, encoding="utf-8")
         try:
-            passed, out, elapsed = run_tests(test_args)
+            module_path.write_bytes(mutated.encode("utf-8"))
+            exit_code, out, elapsed = run_tests(test_args)
         finally:
-            module_path.write_text(original, encoding="utf-8")
-        status = "SURVIVED" if passed else "KILLED"
+            module_path.write_bytes(original_bytes)
+        # Pytest 1 means executed tests failed. Collection errors, aborts,
+        # internal failures and zero collected tests are not killed mutants.
+        if exit_code not in (0, 1):
+            raise RuntimeError(f"{name}: inconclusive pytest run (exit {exit_code}): {out[:300]}")
+        status = "SURVIVED" if exit_code == 0 else "KILLED"
+        passed = exit_code == 0
         results.append({"mutant": name, "status": status, "time": f"{elapsed:.1f}s"})
         mark = "S" if passed else "K"
         print(f"  [{mark}] {name}: {status} ({elapsed:.1f}s)")
@@ -156,7 +161,13 @@ def main() -> None:
         print(f"\n{'=' * 60}")
         print(f"Module: {module_path.relative_to(REPO)}")
         print(f"{'=' * 60}")
-        results = test_module(module_path, test_args)
+        try:
+            results = test_module(module_path, test_args)
+            if not results:
+                raise RuntimeError("no generated mutations")
+        except RuntimeError as exc:
+            print(f"Mutation report inconclusive: {exc}", file=sys.stderr)
+            sys.exit(1)
         survived = [r for r in results if r["status"] == "SURVIVED"]
         killed = [r for r in results if r["status"] == "KILLED"]
         all_survived += len(survived)
@@ -164,7 +175,10 @@ def main() -> None:
         print(f"\n  => {len(results)} mutants: {len(survived)} survived, {len(killed)} killed")
 
     total = all_survived + all_killed
-    score = 100.0 * all_killed / total if total else 100.0
+    if not total:
+        print("Mutation report inconclusive: no generated mutations", file=sys.stderr)
+        sys.exit(1)
+    score = 100.0 * all_killed / total
     print(f"\n{'=' * 60}")
     print(f"TOTAL: {all_survived} survived, {all_killed} killed")
     print(f"Mutation score: {score:.1f}%")

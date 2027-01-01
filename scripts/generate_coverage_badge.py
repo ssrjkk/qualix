@@ -21,6 +21,11 @@ def coverage_percent(data: object) -> float:
 
     covered_lines = count("covered_lines")
     lines = count("num_statements")
+    branch_keys = {"covered_branches", "num_branches"}
+    meta = data.get("meta")
+    tracks_branches = isinstance(meta, dict) and meta.get("branch_coverage") is True
+    if (tracks_branches or branch_keys.intersection(totals)) and not branch_keys.issubset(totals):
+        raise ValueError("coverage report has incomplete branch counts")
     covered_branches = count("covered_branches", 0)
     branches = count("num_branches", 0)
     if covered_lines > lines or covered_branches > branches:
@@ -68,8 +73,10 @@ def main() -> None:
     parser.add_argument("report", type=Path)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
-    percent = coverage_percent(json.loads(args.report.read_text(encoding="utf-8")))
     destination = args.output.resolve()
+    if args.report.resolve() == destination:
+        parser.error("badge destination is the source coverage report")
+    percent = coverage_percent(json.loads(args.report.read_text(encoding="utf-8")))
     # Keep the previous valid badge until the replacement SVG has been
     # fully written; a failed generation must not publish a truncated file.
     with TemporaryDirectory(dir=destination.parent) as staging:

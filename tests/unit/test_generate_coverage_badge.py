@@ -110,3 +110,44 @@ def test_saving_badge_never_publishes_partial_svg(tmp_path, monkeypatch, existin
     assert "75.00%" in badge.read_text(encoding="utf-8")
     assert ElementTree.parse(badge).getroot().tag == "{http://www.w3.org/2000/svg}svg"
     assert set(tmp_path.iterdir()) == {report, badge}
+
+
+@pytest.mark.parametrize("alias", [False, True])
+def test_cli_rejects_badge_destination_aliasing_source_report(tmp_path, monkeypatch, capsys, alias):
+    report = tmp_path / "coverage.json"
+    original = b'{"totals":{"covered_lines":3,"num_statements":4},"meta":{"version":"fixture"}}'
+    report.write_bytes(original)
+    (tmp_path / "child").mkdir()
+    destination = tmp_path / "child" / ".." / report.name if alias else report
+    monkeypatch.setattr(sys, "argv", ["generate_coverage_badge.py", str(report), str(destination)])
+
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 2
+    assert "badge destination is the source coverage report" in capsys.readouterr().err
+    assert report.read_bytes() == original
+    assert set(tmp_path.iterdir()) == {report, tmp_path / "child"}
+
+    badge = tmp_path / "coverage.svg"
+    monkeypatch.setattr(sys, "argv", ["generate_coverage_badge.py", str(report), str(badge)])
+    main()
+    assert "75.00%" in badge.read_text(encoding="utf-8")
+    assert report.read_bytes() == original
+
+
+@pytest.mark.parametrize(
+    ("meta", "branches"),
+    [({}, {"num_branches": 2}), ({}, {"covered_branches": 0}), ({"branch_coverage": True}, {})],
+)
+def test_cli_incomplete_branch_counts_do_not_replace_badge(tmp_path, monkeypatch, meta, branches):
+    report = tmp_path / "coverage.json"
+    badge = tmp_path / "coverage.svg"
+    totals = {"covered_lines": 2, "num_statements": 2, **branches}
+    report.write_text(json.dumps({"meta": meta, "totals": totals}), encoding="utf-8")
+    previous = badge_svg(75).encode("utf-8")
+    badge.write_bytes(previous)
+    monkeypatch.setattr(sys, "argv", ["generate_coverage_badge.py", str(report), str(badge)])
+
+    with pytest.raises(ValueError, match="branch counts"):
+        main()
+    assert badge.read_bytes() == previous

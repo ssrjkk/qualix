@@ -21,6 +21,11 @@ def coverage_percent(data: object) -> float:
 
     covered_lines = count("covered_lines")
     lines = count("num_statements")
+    branch_keys = {"covered_branches", "num_branches"}
+    meta = data.get("meta")
+    tracks_branches = isinstance(meta, dict) and meta.get("branch_coverage") is True
+    if (tracks_branches or branch_keys.intersection(totals)) and not branch_keys.issubset(totals):
+        raise ValueError("coverage report has incomplete branch counts")
     covered_branches = count("covered_branches", 0)
     branches = count("num_branches", 0)
     if covered_lines > lines or covered_branches > branches:

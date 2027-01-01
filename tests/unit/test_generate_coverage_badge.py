@@ -133,3 +133,21 @@ def test_cli_rejects_badge_destination_aliasing_source_report(tmp_path, monkeypa
     main()
     assert "75.00%" in badge.read_text(encoding="utf-8")
     assert report.read_bytes() == original
+
+
+@pytest.mark.parametrize(
+    ("meta", "branches"),
+    [({}, {"num_branches": 2}), ({}, {"covered_branches": 0}), ({"branch_coverage": True}, {})],
+)
+def test_cli_incomplete_branch_counts_do_not_replace_badge(tmp_path, monkeypatch, meta, branches):
+    report = tmp_path / "coverage.json"
+    badge = tmp_path / "coverage.svg"
+    totals = {"covered_lines": 2, "num_statements": 2, **branches}
+    report.write_text(json.dumps({"meta": meta, "totals": totals}), encoding="utf-8")
+    previous = badge_svg(75).encode("utf-8")
+    badge.write_bytes(previous)
+    monkeypatch.setattr(sys, "argv", ["generate_coverage_badge.py", str(report), str(badge)])
+
+    with pytest.raises(ValueError, match="branch counts"):
+        main()
+    assert badge.read_bytes() == previous

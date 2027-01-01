@@ -68,8 +68,10 @@ def main() -> None:
     parser.add_argument("report", type=Path)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
-    percent = coverage_percent(json.loads(args.report.read_text(encoding="utf-8")))
     destination = args.output.resolve()
+    if args.report.resolve() == destination:
+        parser.error("badge destination is the source coverage report")
+    percent = coverage_percent(json.loads(args.report.read_text(encoding="utf-8")))
     # Keep the previous valid badge until the replacement SVG has been
     # fully written; a failed generation must not publish a truncated file.
     with TemporaryDirectory(dir=destination.parent) as staging:
